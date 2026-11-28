@@ -1,0 +1,509 @@
+
+\documentclass[a4paper,12pt]{article}
+
+% ==================================================
+% 1. PACKAGES
+% ==================================================
+
+% Language and font encoding
+% Language and font encoding
+\usepackage[utf8]{vietnam}
+\usepackage[english]{babel}
+
+% Page layout
+\usepackage{geometry}
+\geometry{
+    a4paper,
+    left=30mm,
+    right=20mm,
+    top=30mm,
+    bottom=35mm,
+    heightrounded
+}
+
+% Mathematics
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage{bm}
+
+% Images and tables
+\usepackage{graphicx}
+\usepackage[export]{adjustbox}
+\graphicspath{{assets/}{figures/}}
+
+\usepackage{float}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{multicol}
+\usepackage{diagbox}
+\usepackage{rotating}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{paracol}
+
+% Algorithms and pseudocode
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+% Code formatting
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    language=Python,
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=4
+}
+
+\lstset{style=mystyle}
+
+% Other formatting
+\usepackage[normalem]{ulem}
+\usepackage{setspace}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{enumitem}
+
+% TikZ
+\usepackage{tikz}
+\usetikzlibrary{
+    arrows,
+    arrows.meta,
+    backgrounds,
+    positioning,
+    shapes,
+    calc,
+    fit
+}
+
+% Bibliography
+% Uncomment if using BibLaTeX.
+% \usepackage[
+%     backend=biber,
+%     style=ieee,
+%     sorting=none
+% ]{biblatex}
+% \addbibresource{references.bib}
+
+% Hyperlinks
+\usepackage[unicode]{hyperref}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue,
+    pdftitle={Graph Signal Recovery},
+    pdfsubject={Mathematical Foundations for Computer Science}
+}
+
+% ==================================================
+% 2. THEOREM ENVIRONMENTS
+% ==================================================
+
+\theoremstyle{plain}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{property}{Property}[section]
+\newtheorem{proposition}{Proposition}[section]
+\newtheorem{corollary}[proposition]{Corollary}
+\newtheorem{lemma}[proposition]{Lemma}
+
+\theoremstyle{definition}
+
+\newtheorem{definition}{Definition}[section]
+\newtheorem{assumption}{Assumption}[section]
+\newtheorem{problem}{Problem}[section]
+\newtheorem{example}{Example}[section]
+
+\theoremstyle{remark}
+
+\newtheorem{remark}{Remark}[section]
+
+% ==================================================
+% 3. DOCUMENT SETTINGS
+% ==================================================
+
+% Table of contents and lists
+\AtBeginDocument{
+    \renewcommand{\contentsname}{Table of Contents}
+    \renewcommand{\listfigurename}{List of Figures}
+    \renewcommand{\listtablename}{List of Tables}
+    \renewcommand{\refname}{References}
+    \renewcommand{\abstractname}{Abstract}
+}
+
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
+
+% Paragraph formatting
+\setlength{\parindent}{1cm}
+\setlength{\parskip}{6pt}
+\setlength{\tabcolsep}{8pt}
+\setlength{\emergencystretch}{3em}
+
+% Line spacing
+\onehalfspacing
+
+% General formatting
+\sloppy
+\setlength{\headheight}{40pt}
+
+% Figure captions
+\captionsetup[figure]{
+    position=bottom,
+    labelfont={small,bf},
+    textfont={small,it},
+    skip=6pt
+}
+
+% Table captions
+\captionsetup[table]{
+    position=top,
+    labelfont={small,bf},
+    textfont={small,it},
+    skip=6pt
+}
+
+% Float spacing
+\setlength{\floatsep}{5pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{5pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+
+% Code and table helpers
+\newcommand{\tab}{\hspace*{1cm}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\ident}[1]{\path{#1}}
+\newcommand{\tablefont}{\small\linespread{1.1}\selectfont}
+
+% Mathematical operators
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\RMSE}{RMSE}
+\DeclareMathOperator{\MAE}{MAE}
+
+% Mathematical notation
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\abs}[1]{\left| #1 \right|}
+\newcommand{\xtrue}{\mathbf{x}_{\mathrm{true}}}
+\newcommand{\xhat}{\widehat{\mathbf{x}}}
+\newcommand{\yobs}{\mathbf{y}}
+
+% Pending content marker
+\newcommand{\todo}[1]{
+    \textcolor{red!75!black}{[TODO: #1]}
+}
+
+% University logo
+\newcommand{\schoollogo}[1]{
+    \IfFileExists{assets/hcmut.png}{
+        \includegraphics[
+            width=#1,
+            keepaspectratio
+        ]{assets/hcmut.png}
+    }{
+        \IfFileExists{hcmut.png}{
+            \includegraphics[
+                width=#1,
+                keepaspectratio
+            ]{hcmut.png}
+        }{
+            \fbox{
+                \parbox[c][#1][c]{#1}{
+                    \centering\tiny HCMUT
+                }
+            }
+        }
+    }
+}
+
+% ==================================================
+% 4. HEADER AND FOOTER
+% ==================================================
+
+\pagestyle{fancy}
+
+\fancyhead{}
+\fancyfoot{}
+
+% Header
+\fancyhead[L]{
+    \begin{tabular}{rl}
+        \begin{picture}(25,15)(0,0)
+            \put(0,-8){
+                \schoollogo{8mm}
+            }
+        \end{picture}
+        &
+        \begin{tabular}{l}
+            \textbf{\small\ttfamily
+                Ho Chi Minh City University of Technology}\\
+            \textbf{\small\ttfamily
+                Faculty of Computer Science and Engineering}
+        \end{tabular}
+    \end{tabular}
+}
+
+\fancyhead[R]{}
+
+% Footer
+\fancyfoot[L]{
+    \scriptsize\ttfamily
+    Mathematical Foundations for Computer Science
+}
+
+\fancyfoot[R]{
+    \scriptsize\ttfamily
+    Page \thepage/\pageref{LastPage}
+}
+
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\footrulewidth}{0.3pt}
+
+% ==================================================
+% 5. DOCUMENT
+% ==================================================
+
+\begin{document}
+
+
+% ==================================================
+% 6. TITLE PAGE
+% ==================================================
+
+\begin{titlepage}
+
+\thispagestyle{empty}
+
+\newgeometry{
+    left=25mm,
+    right=25mm,
+    top=18mm,
+    bottom=18mm
+}
+
+\begin{singlespace}
+
+\setlength{\parskip}{0pt}
+\setlength{\parindent}{0pt}
+
+\begin{center}
+
+    % University information
+    {\large\bfseries
+        VIETNAM NATIONAL UNIVERSITY, HO CHI MINH CITY\\[2mm]
+        HO CHI MINH CITY UNIVERSITY OF TECHNOLOGY\\[2mm]
+        FACULTY OF COMPUTER SCIENCE AND ENGINEERING
+    \par}
+
+    \vspace{1cm}
+
+    % University logo
+    \includegraphics[width=4cm]{assets/hcmut.png}
+
+    \vspace{0.9cm}
+
+    % Course title
+    {\Large\bfseries
+        MATHEMATICAL FOUNDATIONS\\[2mm]
+        FOR COMPUTER SCIENCE
+    \par}
+
+    \vspace{0.4cm}
+
+    \rule{0.95\textwidth}{0.5pt}
+
+    \vspace{0.5cm}
+
+    % Project title
+    {\huge\bfseries
+        GRAPH SIGNAL RECOVERY
+    \par}
+
+    \vspace{0.35cm}
+
+    {\Large\bfseries
+        Course Project Report
+    \par}
+
+    \vspace{0.35cm}
+
+    {\large\bfseries
+        Mathematical Modeling and Optimization\\
+        for Graph Signal Recovery
+    \par}
+
+    \vspace{0.3cm}
+
+    {\normalsize\itshape
+        A Comparative Study of Graph-Based
+        Signal Recovery Methods
+    \par}
+
+    \vspace{0.7cm}
+
+    % Academic year
+    {\large\bfseries
+        Semester 1 -- Academic Year 2026--2027
+    \par}
+
+\end{center}
+
+\vspace{0.6cm}
+
+% Instructor and team members
+\begin{flushright}
+
+    \renewcommand{\arraystretch}{1.25}
+
+    \begin{tabular}{@{}rl@{}}
+
+        \textbf{Instructor:}
+            & Pham An Vinh\\[2mm]
+
+        \textbf{Team Members:}
+            & Nguyen Ho Tien Đat -- 2670265\\
+
+            & Nguyen Sy Thanh -- 2670367\\
+
+            & Do Tin Nghia -- 2670336\\
+
+            & Doan Nguyen Bao An -- 2670194\\
+
+            & Tran Mau That -- 2670373\\
+
+            & Nguyen Quynh Trang -- 2670382\\
+
+    \end{tabular}
+
+\end{flushright}
+
+\vfill
+
+\begin{center}
+    \textbf{HO CHI MINH CITY, DECEMBER 2026}
+\end{center}
+
+\end{singlespace}
+
+\end{titlepage}
+
+\restoregeometry
+
+
+% ==================================================
+% 7. FRONT MATTER
+% ==================================================
+
+\pagenumbering{roman}
+
+% Abstract
+\input{sections/00_abstract}
+\clearpage
+
+% Table of contents
+\tableofcontents
+\clearpage
+
+% List of figures
+\listoffigures
+\clearpage
+
+% List of tables
+\listoftables
+\clearpage
+
+% ==================================================
+% 8. MAIN CONTENT
+% ==================================================
+
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% --------------------------------------------------
+% Chapter 1: Introduction
+% Responsible: P6 - Trang
+% --------------------------------------------------
+
+\input{sections/01_introduction}
+\clearpage
+
+% --------------------------------------------------
+% Chapter 2: Mathematical Background
+% Responsible: P6 and Team Members
+% --------------------------------------------------
+
+\input{sections/02_mathematical_background}
+\clearpage
+
+% --------------------------------------------------
+% Chapter 3: Proposed Methods
+% Responsible: P2, P3, P4, P5
+% --------------------------------------------------
+
+\input{sections/03_methods}
+\clearpage
+
+% --------------------------------------------------
+% Chapter 4: Experimental Design
+% Responsible: P1 - Dat
+% --------------------------------------------------
+
+\input{sections/04_experimental_design}
+\clearpage
+
+% --------------------------------------------------
+% Chapter 5: Experimental Results and Discussion
+% Responsible: P6 - Trang
+% --------------------------------------------------
+
+\input{sections/05_evaluation}
+\clearpage
+
+% --------------------------------------------------
+% Chapter 6: Conclusion and Limitations
+% Responsible: P6 - Trang
+% --------------------------------------------------
+
+\input{sections/06_conclusion}
+\clearpage
+
+% ==================================================
+% 9. REFERENCES
+% ==================================================
+
+\input{sections/07_references}
+\clearpage
+
+% ==================================================
+% 10. TEAM CONTRIBUTIONS
+% ==================================================
+
+% \clearpage
+% \appendix
+% \input{sections/09_appendix}
+
+\end{document}

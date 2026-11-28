@@ -1,0 +1,40 @@
+
+\section{Proposed Methods}
+\label{sec:proposed_methods}
+
+\subsection{Overview of Recovery Approaches}
+
+Different graph signal recovery methods can be
+constructed by selecting suitable data fidelity
+functions, graph regularization terms, and
+optimization strategies.
+
+The project investigates multiple candidate
+methods under a unified evaluation framework.
+
+Each method receives the same weighted graph
+$G$, observed signal $\mathbf{y}$, and a set
+of method-specific hyperparameters. Its output
+is a recovered signal vector
+
+\begin{equation}
+    \widehat{\mathbf{x}}\in\mathbb{R}^{n}.
+\end{equation}
+
+To ensure a consistent comparison, all candidate
+methods must preserve the original graph structure,
+return finite numerical estimates, and produce
+deterministic outputs for identical inputs.
+
+The mathematical formulations, numerical
+procedures, parameter configurations, and
+limitations of the candidate methods are
+presented in the following subsections.
+
+\input{sections/03_1_laplacian}
+
+\input{sections/03_2_huber}
+
+\input{sections/03_3_l1_tv}
+
+\input{sections/03_4_outlier}

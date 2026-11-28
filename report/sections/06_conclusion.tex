@@ -1,0 +1,101 @@
+
+\section{Conclusion and Limitations}
+\label{sec:conclusion}
+
+\subsection{Conclusion}
+
+This project investigates the mathematical
+foundations of graph signal recovery using
+graph-based regularization and robust
+optimization methods.
+
+The recovery problem is formulated as a
+balance between consistency with observed
+data and consistency with the graph structure.
+
+Since the actual ground-truth signal is
+unavailable, a shared synthetic evaluation
+framework is employed to compare candidate
+recovery methods.
+
+The framework considers three different
+signal structures, multiple noise intensity
+levels, and several outlier scenarios.
+
+\todo{Summarize the final experimental findings,
+the selected method, its hyperparameters,
+and its measured improvement over the baseline.}
+
+\subsection{Limitations}
+
+Several limitations must be considered when
+interpreting the experimental results.
+
+First, the true signal of the assigned
+dataset is not available. Therefore, the
+actual recovery error cannot be independently
+verified before submission.
+
+Second, the effectiveness of synthetic
+evaluation depends on how closely the
+generated signals resemble the unknown
+underlying signal.
+
+A method that achieves low RMSE on synthetic
+data may not necessarily achieve the same
+performance on the assigned observations.
+
+Third, graph regularization relies on the
+assumption that connected vertices exhibit
+some degree of signal consistency.
+
+This assumption may become inaccurate near
+sharp regional boundaries or localized
+events.
+
+Fourth, outliers located at neighboring
+vertices may support one another and become
+more difficult to distinguish from genuine
+signal structures.
+
+Finally, hyperparameter configurations
+selected through synthetic experiments
+may be sensitive to the assumed noise
+distributions, outlier magnitudes, and
+signal generation procedures.
+
+These limitations highlight the importance
+of evaluating recovery methods across
+multiple experimental conditions and
+interpreting the results cautiously.
+
+\subsection{Future Work}
+
+Potential directions for future investigation
+include:
+
+\begin{itemize}
+
+    \item Developing more diverse synthetic
+    signal generation procedures.
+
+    \item Evaluating recovery performance
+    using independent validation seed sets.
+
+    \item Investigating adaptive regularization
+    strategies that account for local graph
+    structures.
+
+    \item Exploring robust optimization methods
+    that better distinguish outliers from
+    genuine localized events.
+
+    \item Extending the evaluation framework
+    to larger graphs and different graph
+    topologies.
+
+\end{itemize}
+
+These extensions may improve the reliability
+and generalizability of graph signal
+recovery methods in practical applications.

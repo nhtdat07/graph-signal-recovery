@@ -1,0 +1,392 @@
+
+\section{Experimental Design}
+\label{sec:experimental_design}
+
+\subsection{Assigned Graph Dataset}
+
+The experimental framework is based on the graph
+dataset assigned to the group through the student
+identification mapping procedure.
+
+According to the shared team handoff document,
+the assigned dataset identifier is
+
+\begin{equation}
+    \texttt{20260066}.
+\end{equation}
+
+The dataset contains 32 vertices, weighted
+undirected edges, two-dimensional vertex positions,
+and a scalar observation associated with each vertex.
+
+The same graph topology and edge weights are
+maintained throughout the experimental process.
+
+\begin{table}[H]
+    \centering
+    \caption{Assigned dataset characteristics}
+    \label{tab:dataset}
+    \begin{tabularx}{\textwidth}{lX}
+        \toprule
+        \textbf{Attribute} & \textbf{Description}\\
+        \midrule
+        Dataset identifier & 20260066\\
+        Number of vertices & 32\\
+        Number of edges & TBD\\
+        Graph type & Undirected weighted graph\\
+        Vertex positions & Two-dimensional coordinates\\
+        Observations & Scalar graph signal\\
+        Ground truth & Not publicly available\\
+        Data source & \texttt{public\_cases.json}\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Synthetic Data Generation}
+
+Since the ground-truth signal of the assigned
+dataset is unavailable, direct evaluation of
+recovery accuracy is not possible.
+
+A shared simulator is therefore used to generate
+synthetic ground-truth signals on the assigned
+graph.
+
+For each experimental trial, a synthetic signal
+
+\begin{equation}
+    \mathbf{x}_{\mathrm{fake}}\in\mathbb{R}^{n}
+\end{equation}
+
+is generated and subsequently corrupted by
+measurement noise and optional outliers:
+
+\begin{equation}
+    \mathbf{y}_{\mathrm{fake}}
+    =
+    \mathbf{x}_{\mathrm{fake}}
+    +
+    \boldsymbol{\epsilon}
+    +
+    \mathbf{o}.
+\end{equation}
+
+The recovery method receives only the corrupted
+signal and the graph structure.
+
+Its estimate is then compared against the
+known synthetic ground truth.
+
+\subsubsection{Gradient Signal}
+
+The gradient signal represents a smoothly varying
+signal across the spatial positions of the graph.
+
+This scenario evaluates the ability of a recovery
+method to reduce noise while maintaining gradual
+spatial variations.
+
+\todo{Insert the exact gradient generation formula
+from the simulator implementation.}
+
+\subsubsection{Regional Signal}
+
+The regional signal contains two spatial regions
+with distinct signal levels and a relatively
+sharp boundary.
+
+This scenario evaluates whether a recovery method
+can reduce noise without excessively smoothing
+meaningful regional transitions.
+
+\todo{Insert the exact regional signal generation
+formula from the simulator implementation.}
+
+\subsubsection{Localized Event Signal}
+
+The localized event signal contains a smoothly
+varying background with a small region of
+unusual but meaningful signal values.
+
+This scenario evaluates whether a recovery method
+can distinguish localized signal events from
+measurement corruption.
+
+\todo{Insert the exact event generation formula
+from the simulator implementation.}
+
+\subsection{Noise and Outlier Modeling}
+
+\subsubsection{Noise Intensity Levels}
+
+Three levels of measurement noise are considered
+to evaluate recovery performance under different
+degrees of signal corruption.
+
+\begin{table}[H]
+    \centering
+    \caption{Measurement noise configurations}
+    \label{tab:noise_levels}
+    \begin{tabular}{lll}
+        \toprule
+        \textbf{Level} &
+        \textbf{Description} &
+        \textbf{Parameter}\\
+        \midrule
+        Low & Low-intensity noise & TBD\\
+        Mid & Medium-intensity noise & TBD\\
+        High & High-intensity noise & TBD\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The default experimental configuration uses
+the medium noise level.
+
+\subsubsection{Outlier Scenarios}
+
+Four outlier scenarios are considered to
+evaluate robustness under different patterns
+of abnormal observations.
+
+\begin{table}[H]
+    \centering
+    \caption{Outlier scenarios}
+    \label{tab:outlier_scenarios}
+    \begin{tabularx}{\textwidth}{llX}
+        \toprule
+        \textbf{Scenario} &
+        \textbf{Count} &
+        \textbf{Description}\\
+        \midrule
+        O0 & 0 & No outliers\\
+        O1 & 3 & Three small outliers\\
+        O2 & 3 & Three large outliers\\
+        O3 & 2 & Two adjacent outliers\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Scenario O1 is used as the default outlier
+configuration.
+
+\todo{Document the exact outlier magnitudes,
+sampling distributions, and node selection
+procedures from the simulator.}
+
+\subsection{Baseline Methods}
+
+\subsubsection{Raw Observation Baseline}
+
+The raw observation baseline performs no signal
+recovery:
+
+\begin{equation}
+    \widehat{\mathbf{x}}=\mathbf{y}.
+\end{equation}
+
+Its RMSE provides a reference for determining
+whether a candidate recovery method improves
+upon the original corrupted observations.
+
+This baseline is included for evaluation
+purposes only and is not considered a valid
+final recovery solution.
+
+\subsubsection{Weighted Neighbor Blending}
+
+A weighted neighbor blending method is included
+as a simple reference approach.
+
+The weighted average of neighboring observations
+for vertex $i$ is
+
+\begin{equation}
+    m_i
+    =
+    \frac{
+        \sum_{j=0}^{n-1}W_{ij}y_j
+    }{
+        \sum_{j=0}^{n-1}W_{ij}
+    },
+\end{equation}
+
+assuming that vertex $i$ has positive weighted degree.
+
+The recovered signal is calculated as
+
+\begin{equation}
+    \widehat{x}_i
+    =
+    (1-\alpha)y_i+\alpha m_i,
+\end{equation}
+
+where $\alpha\in[0,1]$ determines the mixing
+ratio between the original observation and the
+weighted neighbor average.
+
+The reference configurations consider
+
+\begin{equation}
+    \alpha\in\{0.25,0.50,0.75\}.
+\end{equation}
+
+\subsection{Evaluation Metrics}
+
+For each trial $t$ and signal type $s$, the
+recovery error is measured using RMSE:
+
+\begin{equation}
+    e_{s,t}
+    =
+    \sqrt{
+        \frac{1}{n}
+        \sum_{i=0}^{n-1}
+        \left(
+            \widehat{x}_{s,t,i}
+            -
+            x_{\mathrm{fake},s,t,i}
+        \right)^2
+    }.
+\end{equation}
+
+For $T$ trials, the mean RMSE of signal type
+$s$ is
+
+\begin{equation}
+    \overline{e}_{s}
+    =
+    \frac{1}{T}
+    \sum_{t=1}^{T}e_{s,t}.
+\end{equation}
+
+The overall average RMSE is
+
+\begin{equation}
+    \overline{e}
+    =
+    \frac{1}{3}
+    \left(
+        \overline{e}_{\mathrm{gradient}}
+        +
+        \overline{e}_{\mathrm{regions}}
+        +
+        \overline{e}_{\mathrm{event}}
+    \right).
+    \label{eq:overall_rmse}
+\end{equation}
+
+Equal importance is assigned to the three
+synthetic signal types.
+
+\subsection{Hyperparameter Selection}
+
+Candidate hyperparameters are evaluated using
+the shared simulator.
+
+For methods that employ a regularization
+parameter $\lambda$, the initial search grid is
+
+\begin{equation}
+    \Lambda
+    =
+    \{0.03,0.1,0.3,1,3,10\}.
+\end{equation}
+
+If the lowest average RMSE occurs at a boundary
+of the search grid, additional values may be
+evaluated beyond that boundary.
+
+A candidate configuration is selected according
+to
+
+\begin{equation}
+    \boldsymbol{\theta}^{*}
+    =
+    \argmin_{\boldsymbol{\theta}\in\Theta}
+    \overline{e}(\boldsymbol{\theta}),
+\end{equation}
+
+where $\Theta$ represents the set of candidate
+hyperparameter configurations.
+
+A single configuration is selected across
+the three signal types rather than tuning a
+different configuration for each signal type.
+
+\subsection{Experimental Protocol}
+
+The shared evaluation protocol consists of
+the following stages.
+
+\begin{enumerate}
+
+    \item Load the assigned graph dataset and
+    initialize the simulator.
+
+    \item Implement each recovery method using
+    the agreed function interface.
+
+    \item Conduct a preliminary execution test
+    using 20 trials.
+
+    \item Evaluate candidate hyperparameter
+    configurations using the shared scoreboard.
+
+    \item Identify a configuration with low
+    overall average RMSE.
+
+    \item Evaluate the selected configuration
+    across the three noise levels.
+
+    \item Evaluate the selected configuration
+    across the four outlier scenarios.
+
+    \item Consolidate the experimental results
+    for comparative analysis.
+
+\end{enumerate}
+
+The default scoreboard evaluates 300 trials
+for each of the three signal types, corresponding
+to 900 method executions per configuration.
+
+A reduced trial count may be used for preliminary
+experiments involving computationally expensive
+methods.
+
+For the final comparison, all methods should be
+evaluated using identical trial counts and
+random seed sets.
+
+\subsection{Reproducibility}
+
+To ensure reproducibility, the following
+conditions are maintained:
+
+\begin{itemize}
+
+    \item Identical graph topology and edge weights.
+
+    \item Identical synthetic signal generation
+    procedures.
+
+    \item Consistent noise and outlier configurations.
+
+    \item A shared random seed set.
+
+    \item Deterministic recovery methods.
+
+    \item Consistent evaluation metrics.
+
+    \item Explicitly recorded hyperparameter
+    configurations.
+
+\end{itemize}
+
+The experimental implementation is organized
+within the shared assignment notebook.
+
+\todo{Record the final software versions,
+simulator configuration, and computational
+environment used for the experiments.}

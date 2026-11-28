@@ -1,0 +1,512 @@
+
+\section{Experimental Results and Discussion}
+\label{sec:evaluation}
+
+\subsection{Baseline Performance}
+
+The raw observation baseline and weighted
+neighbor blending method provide initial
+references for evaluating the effectiveness
+of the candidate graph signal recovery methods.
+
+Table~\ref{tab:baseline_results} presents the
+approximate reference values provided in the
+team handoff document.
+
+These values are intended to verify simulator
+behavior and should not be interpreted as
+independently reproduced final experimental
+results.
+
+\begin{table}[H]
+    \centering
+    \caption{Reference baseline RMSE values}
+    \label{tab:baseline_results}
+    \begin{tabular}{lrrrr}
+        \toprule
+        \textbf{Method} &
+        \textbf{Gradient} &
+        \textbf{Regions} &
+        \textbf{Event} &
+        \textbf{Average}\\
+        \midrule
+        Raw observation & 0.93 & 0.93 & 0.93 & 0.93\\
+        Blend 0.25 & 0.71 & 0.73 & 0.72 & 0.72\\
+        Blend 0.50 & 0.53 & 0.62 & 0.57 & 0.58\\
+        Blend 0.75 & 0.46 & 0.67 & 0.56 & 0.56\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The reference results suggest that exploiting
+graph connectivity can reduce recovery errors.
+
+For the gradient signal, increasing the mixing
+ratio improves recovery accuracy across the
+reported configurations.
+
+However, for the regional signal, increasing
+the mixing ratio from 0.50 to 0.75 increases
+the reference RMSE from 0.62 to 0.67.
+
+This illustrates the potential trade-off
+between noise suppression and the preservation
+of meaningful regional boundaries.
+
+The final baseline values will be obtained
+by executing the shared simulator under the
+same conditions used for the candidate methods.
+
+\subsection{Overall Performance Comparison}
+
+The overall recovery performance is evaluated
+using the mean RMSE across the three synthetic
+signal types.
+
+\begin{table}[H]
+    \centering
+    \caption{Overall recovery performance comparison}
+    \label{tab:overall_results}
+    \begin{tabular}{lrrrr}
+        \toprule
+        \textbf{Method} &
+        \textbf{Gradient} &
+        \textbf{Regions} &
+        \textbf{Event} &
+        \textbf{Average}\\
+        \midrule
+        Raw observation & TBD & TBD & TBD & TBD\\
+        Neighbor blending & TBD & TBD & TBD & TBD\\
+        Method P2 & TBD & TBD & TBD & TBD\\
+        Method P3 & TBD & TBD & TBD & TBD\\
+        Method P4 & TBD & TBD & TBD & TBD\\
+        Method P5 & TBD & TBD & TBD & TBD\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The relative improvement over the raw
+observation baseline is calculated as
+
+\begin{equation}
+    \operatorname{Improvement}(\%)
+    =
+    \frac{
+        \overline{e}_{\mathrm{baseline}}
+        -
+        \overline{e}_{\mathrm{method}}
+    }{
+        \overline{e}_{\mathrm{baseline}}
+    }
+    \times 100\%.
+\end{equation}
+
+A positive improvement indicates that the
+recovery method reduces the average RMSE
+relative to the raw observations.
+
+\todo{Compare the overall RMSE values and
+relative improvements of all candidate methods.}
+
+\subsection{Performance Across Signal Types}
+
+\subsubsection{Gradient Signal Recovery}
+
+The gradient scenario assesses the effectiveness
+of recovery methods when the underlying signal
+varies smoothly across the graph.
+
+Quadratic graph regularization is theoretically
+well suited to this type of signal because
+neighboring vertices generally exhibit similar
+values.
+
+However, excessive regularization may reduce
+the magnitude of meaningful spatial variations.
+
+\todo{Compare the gradient RMSE values and
+explain the observed differences between methods.}
+
+\subsubsection{Regional Signal Recovery}
+
+The regional scenario contains distinct
+signal regions separated by a sharp boundary.
+
+Methods that impose strong quadratic smoothing
+may introduce bias near this boundary by
+reducing differences between vertices belonging
+to different regions.
+
+Approaches that preserve discontinuities may
+therefore be advantageous.
+
+\todo{Analyze the regional recovery results
+and the preservation of boundaries.}
+
+\subsubsection{Localized Event Recovery}
+
+The localized event scenario evaluates whether
+a recovery method can retain unusual but
+meaningful signal structures.
+
+This scenario is particularly challenging
+because a localized event may exhibit residuals
+similar to those produced by measurement outliers.
+
+An effective method should suppress corruption
+without unnecessarily removing genuine events.
+
+\todo{Evaluate the ability of each method to
+preserve localized signal events.}
+
+\subsection{Robustness Analysis}
+
+\subsubsection{Sensitivity to Noise Intensity}
+
+Recovery performance is compared under low,
+medium, and high measurement noise levels.
+
+\begin{table}[H]
+    \centering
+    \caption{Robustness to measurement noise}
+    \label{tab:noise_robustness}
+    \begin{tabular}{lrrr}
+        \toprule
+        \textbf{Method} &
+        \textbf{Low} &
+        \textbf{Mid} &
+        \textbf{High}\\
+        \midrule
+        Raw observation & TBD & TBD & TBD\\
+        Method P2 & TBD & TBD & TBD\\
+        Method P3 & TBD & TBD & TBD\\
+        Method P4 & TBD & TBD & TBD\\
+        Method P5 & TBD & TBD & TBD\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The sensitivity to increasing noise may be
+summarized by
+
+\begin{equation}
+    \Delta_{\mathrm{noise}}
+    =
+    \overline{e}_{\mathrm{high}}
+    -
+    \overline{e}_{\mathrm{low}}.
+\end{equation}
+
+This quantity measures the increase in
+average recovery error between the low
+and high noise configurations.
+
+It should be interpreted together with
+absolute RMSE values.
+
+\todo{Identify which methods remain effective
+as the noise intensity increases.}
+
+\subsubsection{Robustness to Outliers}
+
+The candidate methods are further evaluated
+under four outlier scenarios.
+
+\begin{table}[H]
+    \centering
+    \caption{Robustness to outlier corruption}
+    \label{tab:outlier_robustness}
+    \begin{tabular}{lrrrr}
+        \toprule
+        \textbf{Method} &
+        \textbf{O0} &
+        \textbf{O1} &
+        \textbf{O2} &
+        \textbf{O3}\\
+        \midrule
+        Raw observation & TBD & TBD & TBD & TBD\\
+        Method P2 & TBD & TBD & TBD & TBD\\
+        Method P3 & TBD & TBD & TBD & TBD\\
+        Method P4 & TBD & TBD & TBD & TBD\\
+        Method P5 & TBD & TBD & TBD & TBD\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The O0 scenario evaluates recovery performance
+without outlier corruption.
+
+The O1 and O2 scenarios evaluate the influence
+of increasing outlier magnitudes.
+
+The O3 scenario investigates the effect of
+adjacent outliers, which may be difficult
+to identify using local neighborhood
+consistency alone.
+
+\todo{Discuss the robustness of the candidate
+methods under each outlier scenario.}
+
+\subsection{Hyperparameter Sensitivity Analysis}
+
+The regularization parameter controls the
+balance between fidelity to observations
+and consistency with the graph structure.
+
+For small regularization values, the recovered
+signal may retain measurement noise.
+
+For large regularization values, the recovered
+signal may lose meaningful structural
+variations.
+
+The experimental investigation therefore
+examines how the recovery error changes
+across candidate hyperparameter configurations.
+
+\begin{table}[H]
+    \centering
+    \caption{Example regularization parameter search grid}
+    \label{tab:lambda_sensitivity}
+    \begin{tabular}{rrrrr}
+        \toprule
+        $\boldsymbol{\lambda}$ &
+        \textbf{Gradient} &
+        \textbf{Regions} &
+        \textbf{Event} &
+        \textbf{Average}\\
+        \midrule
+        0.03 & TBD & TBD & TBD & TBD\\
+        0.10 & TBD & TBD & TBD & TBD\\
+        0.30 & TBD & TBD & TBD & TBD\\
+        1.00 & TBD & TBD & TBD & TBD\\
+        3.00 & TBD & TBD & TBD & TBD\\
+        10.00 & TBD & TBD & TBD & TBD\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The selected parameter configuration should
+provide a reasonable compromise across the
+three signal structures.
+
+\todo{Insert method-specific parameter search
+results and sensitivity plots.}
+
+\subsection{Convergence and Computational Cost}
+
+For methods involving iterative optimization,
+numerical convergence may be monitored using
+the relative change between consecutive iterates:
+
+\begin{equation}
+    r^{(k)}
+    =
+    \frac{
+        \|\mathbf{x}^{(k+1)}-\mathbf{x}^{(k)}\|_2
+    }{
+        \max(\|\mathbf{x}^{(k)}\|_2,\varepsilon)
+    },
+\end{equation}
+
+where $\varepsilon>0$ prevents division by zero.
+
+An iterative procedure may terminate when
+
+\begin{equation}
+    r^{(k)}<\tau,
+\end{equation}
+
+where $\tau$ is a predefined convergence tolerance.
+
+The actual stopping criterion depends on the
+implementation of each candidate method.
+
+For methods that directly solve a linear
+system, numerical accuracy can instead be
+assessed using the residual of the corresponding
+linear equations.
+
+\begin{table}[H]
+    \centering
+    \caption{Computational performance comparison}
+    \label{tab:computational_cost}
+    \begin{tabularx}{\textwidth}{lXXr}
+        \toprule
+        \textbf{Method} &
+        \textbf{Solver} &
+        \textbf{Stopping Criterion} &
+        \textbf{Runtime}\\
+        \midrule
+        P2 & TBD & TBD & TBD\\
+        P3 & TBD & TBD & TBD\\
+        P4 & TBD & TBD & TBD\\
+        P5 & TBD & TBD & TBD\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\todo{Report solver configurations,
+convergence behavior, and measured runtimes
+under comparable experimental conditions.}
+
+\subsection{Comparative Discussion}
+
+The comparative analysis considers three
+fundamental aspects of graph signal recovery:
+
+\begin{itemize}
+
+    \item Noise suppression: the ability to
+    reduce ordinary measurement errors.
+
+    \item Robustness: the ability to limit
+    the influence of abnormal observations.
+
+    \item Structural preservation: the ability
+    to retain meaningful signal gradients,
+    regional boundaries, and localized events.
+
+\end{itemize}
+
+A recovery method that performs well on one
+signal structure may not necessarily perform
+equally well on another.
+
+Consequently, the final assessment should
+consider performance across multiple
+experimental conditions rather than a
+single favorable scenario.
+
+\todo{Compare the observed strengths and
+weaknesses of the implemented methods.}
+
+\subsection{Final Method Selection}
+
+The final method is selected primarily
+according to its average RMSE on the
+shared synthetic evaluation framework.
+
+Additional considerations include robustness
+across noise and outlier scenarios, preservation
+of meaningful signal structures, mathematical
+justification, and numerical reliability.
+
+\begin{table}[H]
+    \centering
+    \caption{Final candidate method comparison}
+    \label{tab:final_selection}
+    \begin{tabularx}{\textwidth}{lXrr}
+        \toprule
+        \textbf{Method} &
+        \textbf{Selected Parameters} &
+        \textbf{Mean RMSE} &
+        \textbf{Rank}\\
+        \midrule
+        P2 & TBD & TBD & TBD\\
+        P3 & TBD & TBD & TBD\\
+        P4 & TBD & TBD & TBD\\
+        P5 & TBD & TBD & TBD\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\todo{Identify the selected recovery method
+and justify the final parameter configuration
+using the experimental evidence.}
+
+\subsection{Recovery Results on the Assigned Graph}
+
+After selecting the final recovery method,
+it is applied to the original observed signal
+of dataset 20260066.
+
+The resulting estimate is
+
+\begin{equation}
+    \widehat{\mathbf{x}}
+    =
+    \mathcal{F}
+    (G,\mathbf{y};\boldsymbol{\theta}^{*}).
+\end{equation}
+
+Since the true signal is unavailable, the
+recovered signal is assessed using qualitative
+visualization and numerical reasonableness
+checks.
+
+The correction vector is defined as
+
+\begin{equation}
+    \mathbf{c}
+    =
+    \widehat{\mathbf{x}}-\mathbf{y}.
+\end{equation}
+
+The mean absolute correction is
+
+\begin{equation}
+    C_{\mathrm{mean}}
+    =
+    \frac{1}{n}
+    \sum_{i=0}^{n-1}
+    |\widehat{x}_i-y_i|.
+\end{equation}
+
+The maximum absolute correction is
+
+\begin{equation}
+    C_{\mathrm{max}}
+    =
+    \max_i|\widehat{x}_i-y_i|.
+\end{equation}
+
+These quantities describe the magnitude of
+changes introduced by the recovery method.
+They do not represent the true recovery error.
+
+The graph smoothness energies before and
+after recovery can also be calculated:
+
+\begin{align}
+    S_{\mathrm{observed}}
+    &=\mathbf{y}^{\top}L\mathbf{y},\\
+    S_{\mathrm{recovered}}
+    &=\widehat{\mathbf{x}}^{\top}
+    L\widehat{\mathbf{x}}.
+\end{align}
+
+A decrease in smoothness energy indicates
+a reduction in differences between connected
+vertices. However, it does not independently
+establish improved recovery accuracy.
+
+\todo{Insert the observed and recovered graph
+visualizations using identical color scales.}
+
+\todo{Analyze the correction vector and the
+reasonableness of the final estimates.}
+
+\subsection{Submission Validation}
+
+The final recovered signal must contain
+one finite numerical estimate for each
+of the 32 vertices.
+
+The output vector must preserve the original
+vertex ordering.
+
+The submission file is generated using the
+provided notebook function and contains
+the following four columns:
+
+\begin{itemize}
+    \item \texttt{representative\_mssv}
+    \item \texttt{group\_mssvs}
+    \item \texttt{node\_id}
+    \item \texttt{x\_hat}
+\end{itemize}
+
+The final CSV file and notebook must be
+consistent with the selected recovery
+method and parameter configuration.

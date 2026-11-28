@@ -1,0 +1,543 @@
+
+\section{Mathematical Background}
+\label{sec:mathematical_background}
+
+\subsection{Weighted Graph Representation}
+
+\begin{definition}
+An undirected weighted graph is represented by
+$G=(V,E,W)$, where $V$ is a finite set of vertices,
+$E$ is a set of undirected edges, and $W$ is the
+weighted adjacency matrix.
+\end{definition}
+
+For a graph containing $n$ vertices, the vertex set is
+
+\begin{equation}
+    V=\{0,1,\ldots,n-1\}.
+\end{equation}
+
+The weighted adjacency matrix
+$W\in\mathbb{R}^{n\times n}$ is defined as
+
+\begin{equation}
+    W_{ij}=
+    \begin{cases}
+        w_{ij}, & \text{if } (i,j)\in E,\\
+        0, & \text{otherwise}.
+    \end{cases}
+\end{equation}
+
+Since the graph is undirected,
+
+\begin{equation}
+    W_{ij}=W_{ji}.
+\end{equation}
+
+The edge weight $w_{ij}$ represents the strength
+of the relationship between vertices $i$ and $j$.
+A larger weight indicates a stronger connection.
+
+The weighted degree of vertex $i$ is defined by
+
+\begin{equation}
+    d_i=\sum_{j=0}^{n-1}W_{ij}.
+\end{equation}
+
+The degree matrix is a diagonal matrix given by
+
+\begin{equation}
+    D=\operatorname{diag}(d_0,d_1,\ldots,d_{n-1}).
+\end{equation}
+
+\subsection{Graph Signal Representation}
+
+A scalar graph signal is a function
+
+\begin{equation}
+    x:V\rightarrow\mathbb{R},
+\end{equation}
+
+which assigns a real-valued observation to each vertex.
+
+The graph signal can equivalently be represented
+as a vector
+
+\begin{equation}
+    \mathbf{x}
+    =
+    [x_0,x_1,\ldots,x_{n-1}]^\top
+    \in\mathbb{R}^{n}.
+\end{equation}
+
+The observed signal is modeled as
+
+\begin{equation}
+    \mathbf{y}
+    =
+    \mathbf{x}_{\mathrm{true}}
+    +\boldsymbol{\epsilon}
+    +\mathbf{o}.
+\end{equation}
+
+Ordinary measurement noise introduces relatively small
+deviations across vertices, whereas outliers introduce
+larger deviations at a limited number of vertices.
+
+The recovery problem consists of estimating
+$\mathbf{x}_{\mathrm{true}}$ without directly observing it.
+
+\subsection{Mathematical Assumptions}
+
+The recovery framework is based on the following
+modeling assumptions.
+
+\begin{assumption}[Graph Smoothness]
+Strongly connected vertices tend to have similar
+underlying signal values, although meaningful local
+discontinuities may exist.
+\end{assumption}
+
+\begin{assumption}[Measurement Noise]
+The observed signal is affected by ordinary measurement
+noise that introduces deviations from the underlying
+signal.
+\end{assumption}
+
+\begin{assumption}[Sparse Outlier Corruption]
+A limited subset of vertices may contain abnormal
+observations whose deviations are substantially larger
+than ordinary measurement noise.
+\end{assumption}
+
+\begin{assumption}[Fixed Graph Structure]
+The vertex set, edge set, edge weights, and vertex
+positions are known and remain unchanged during
+signal recovery.
+\end{assumption}
+
+These assumptions provide mathematical justification
+for combining graph regularization with robust
+data fidelity functions.
+
+They are modeling assumptions rather than verified
+properties of the hidden ground-truth signal.
+
+\subsection{Graph Laplacian Matrix}
+
+\begin{definition}
+The combinatorial graph Laplacian is defined as
+
+\begin{equation}
+    L=D-W,
+    \label{eq:graph_laplacian}
+\end{equation}
+
+where $D$ is the degree matrix and $W$ is the
+weighted adjacency matrix.
+\end{definition}
+
+The individual elements of $L$ are given by
+
+\begin{equation}
+    L_{ij}=
+    \begin{cases}
+        d_i, & i=j,\\
+        -w_{ij}, & (i,j)\in E,\ i\neq j,\\
+        0, & \text{otherwise}.
+    \end{cases}
+\end{equation}
+
+The graph Laplacian provides a mathematical
+representation of local differences between connected
+vertices.
+
+\subsubsection{Graph Smoothness Energy}
+
+The quadratic graph smoothness energy is defined as
+
+\begin{equation}
+    \mathcal{R}_{G}(\mathbf{x})
+    =
+    \mathbf{x}^{\top}L\mathbf{x}.
+\end{equation}
+
+For an undirected weighted graph,
+
+\begin{equation}
+    \mathbf{x}^{\top}L\mathbf{x}
+    =
+    \frac{1}{2}
+    \sum_{i=0}^{n-1}
+    \sum_{j=0}^{n-1}
+    W_{ij}(x_i-x_j)^2.
+\end{equation}
+
+Equivalently, counting each undirected edge once,
+
+\begin{equation}
+    \mathbf{x}^{\top}L\mathbf{x}
+    =
+    \sum_{(i,j)\in E}
+    w_{ij}(x_i-x_j)^2.
+    \label{eq:graph_smoothness}
+\end{equation}
+
+This quantity penalizes large differences between
+connected vertices, particularly when their edge
+weights are large.
+
+\subsubsection{Properties of the Graph Laplacian}
+
+\begin{property}
+The Laplacian matrix of an undirected weighted graph
+is symmetric.
+\end{property}
+
+\begin{proof}
+Since $W=W^\top$ and $D$ is diagonal,
+
+\begin{equation}
+    L^\top
+    =(D-W)^\top
+    =D-W=L.
+\end{equation}
+\end{proof}
+
+\begin{property}
+For nonnegative edge weights, the graph Laplacian
+is positive semidefinite.
+\end{property}
+
+\begin{proof}
+For every $\mathbf{x}\in\mathbb{R}^{n}$,
+
+\begin{equation}
+    \mathbf{x}^{\top}L\mathbf{x}
+    =
+    \sum_{(i,j)\in E}
+    w_{ij}(x_i-x_j)^2
+    \geq 0.
+\end{equation}
+
+Therefore, $L$ is positive semidefinite.
+\end{proof}
+
+\begin{property}
+The constant vector belongs to the null space
+of the graph Laplacian.
+\end{property}
+
+\begin{proof}
+By the definition of the degree matrix,
+
+\begin{equation}
+    L\mathbf{1}
+    =
+    (D-W)\mathbf{1}
+    =
+    \mathbf{0}.
+\end{equation}
+\end{proof}
+
+For a connected graph, the null space of $L$ is
+spanned by the constant vector. Therefore, minimizing
+the graph smoothness energy alone would favor a
+constant signal.
+
+\subsection{General Optimization Formulation}
+
+Graph signal recovery can be formulated as the
+following regularized optimization problem:
+
+\begin{equation}
+    \widehat{\mathbf{x}}
+    =
+    \argmin_{\mathbf{x}\in\mathbb{R}^{n}}
+    \left[
+        \mathcal{D}(\mathbf{x},\mathbf{y})
+        +
+        \lambda\mathcal{R}_{G}(\mathbf{x})
+    \right],
+    \label{eq:general_objective}
+\end{equation}
+
+where
+
+\begin{itemize}
+    \item $\mathcal{D}(\mathbf{x},\mathbf{y})$
+    is the data fidelity term.
+
+    \item $\mathcal{R}_{G}(\mathbf{x})$
+    is the graph regularization term.
+
+    \item $\lambda\geq 0$ is the regularization
+    parameter.
+\end{itemize}
+
+The data fidelity term preserves information from
+the observed signal, while the graph regularization
+term encourages structural consistency.
+
+\subsubsection{Data Fidelity Term}
+
+A general data fidelity term can be expressed as
+
+\begin{equation}
+    \mathcal{D}(\mathbf{x},\mathbf{y})
+    =
+    \sum_{i=0}^{n-1}\rho(x_i-y_i),
+\end{equation}
+
+where $\rho$ is a loss function that determines
+how deviations from observations are penalized.
+
+Different choices of $\rho$ lead to different
+properties concerning noise and outlier resistance.
+
+\subsubsection{Graph Regularization Term}
+
+A general graph regularization term is
+
+\begin{equation}
+    \mathcal{R}_{G}(\mathbf{x})
+    =
+    \sum_{(i,j)\in E}
+    w_{ij}\phi(x_i-x_j),
+\end{equation}
+
+where $\phi$ determines how signal differences
+between neighboring vertices are penalized.
+
+Quadratic penalties encourage smooth signals,
+while absolute-value penalties may better preserve
+sharp transitions.
+
+\subsubsection{Role of the Regularization Parameter}
+
+The parameter $\lambda$ controls the trade-off between
+data fidelity and graph regularization.
+
+\begin{itemize}
+
+    \item When $\lambda=0$, the graph regularization
+    term is removed.
+
+    \item A small value of $\lambda$ generally preserves
+    more of the observed signal but may retain noise.
+
+    \item A large value of $\lambda$ encourages stronger
+    smoothing and may remove meaningful local variations.
+
+\end{itemize}
+
+Therefore, an appropriate regularization parameter
+must be determined through experimental validation.
+
+\subsection{Loss Functions and Regularization}
+
+\subsubsection{Squared Loss}
+
+The squared loss is defined as
+
+\begin{equation}
+    \rho_2(r)=\frac{1}{2}r^2.
+\end{equation}
+
+It is differentiable and convex, making it convenient
+for mathematical optimization.
+
+However, the quadratic growth of the loss makes it
+sensitive to large residuals caused by outliers.
+
+\subsubsection{Absolute Loss}
+
+The absolute loss is defined as
+
+\begin{equation}
+    \rho_1(r)=|r|.
+\end{equation}
+
+Unlike squared loss, absolute loss grows linearly
+with the residual magnitude and is therefore less
+sensitive to extreme observations.
+
+However, it is not differentiable at $r=0$,
+which requires an appropriate optimization approach.
+
+\subsubsection{Huber Loss}
+
+The Huber loss combines quadratic and linear
+penalties:
+
+\begin{equation}
+    \rho_{\delta}(r)=
+    \begin{cases}
+        \frac{1}{2}r^2,
+        & |r|\leq\delta,\\[2mm]
+        \delta\left(|r|-\frac{\delta}{2}\right),
+        & |r|>\delta,
+    \end{cases}
+    \label{eq:huber_loss}
+\end{equation}
+
+where $\delta>0$ is a threshold parameter.
+
+The quadratic region handles small residuals,
+while the linear region limits the influence
+of large residuals.
+
+The derivative is
+
+\begin{equation}
+    \rho_{\delta}'(r)=
+    \begin{cases}
+        r, & |r|\leq\delta,\\
+        \delta\operatorname{sign}(r),
+        & |r|>\delta.
+    \end{cases}
+\end{equation}
+
+The bounded derivative reduces the influence
+of extreme residuals compared with squared loss.
+
+\subsubsection{Graph Total Variation}
+
+Graph total variation is defined as
+
+\begin{equation}
+    \operatorname{TV}_{G}(\mathbf{x})
+    =
+    \sum_{(i,j)\in E}
+    w_{ij}|x_i-x_j|.
+\end{equation}
+
+Compared with quadratic graph regularization,
+graph total variation can encourage piecewise
+constant signal structures and preserve some
+sharp regional boundaries.
+
+Its suitability depends on the structure of
+the underlying graph signal.
+
+\subsection{Convexity and Optimization}
+
+Consider the quadratic objective
+
+\begin{equation}
+    J(\mathbf{x})
+    =
+    \frac{1}{2}
+    \|\mathbf{x}-\mathbf{y}\|_2^2
+    +
+    \frac{\lambda}{2}
+    \mathbf{x}^{\top}L\mathbf{x}.
+\end{equation}
+
+Its gradient is
+
+\begin{equation}
+    \nabla J(\mathbf{x})
+    =
+    \mathbf{x}-\mathbf{y}
+    +\lambda L\mathbf{x}.
+\end{equation}
+
+The Hessian matrix is
+
+\begin{equation}
+    \nabla^2J(\mathbf{x})=I+\lambda L.
+\end{equation}
+
+Since $L$ is positive semidefinite and
+$\lambda\geq 0$, the Hessian is positive definite.
+
+Consequently, the objective is strictly convex and
+admits a unique global minimizer.
+
+Setting the gradient to zero yields
+
+\begin{equation}
+    (I+\lambda L)\widehat{\mathbf{x}}
+    =
+    \mathbf{y}.
+\end{equation}
+
+Hence,
+
+\begin{equation}
+    \widehat{\mathbf{x}}
+    =
+    (I+\lambda L)^{-1}\mathbf{y}.
+    \label{eq:laplacian_solution}
+\end{equation}
+
+In practice, solving the linear system directly
+is preferable to explicitly computing the inverse.
+
+For robust or nonsmooth objectives, iterative
+optimization methods may be required. Their
+convergence properties depend on the specific
+objective and numerical solver.
+
+\subsection{Evaluation Metric}
+
+Root Mean Square Error (RMSE) is the primary
+evaluation metric for the recovery problem:
+
+\begin{equation}
+    \operatorname{RMSE}
+    (\widehat{\mathbf{x}},\mathbf{x})
+    =
+    \sqrt{
+        \frac{1}{n}
+        \sum_{i=0}^{n-1}
+        (\widehat{x}_i-x_i)^2
+    }.
+    \label{eq:rmse}
+\end{equation}
+
+A smaller RMSE indicates a smaller deviation
+between the recovered signal and the reference signal.
+
+Since the actual ground truth is unavailable,
+RMSE is computed against known synthetic ground-truth
+signals during experimental evaluation.
+
+\subsection{Summary of Mathematical Notation}
+
+\begin{table}[H]
+    \centering
+    \caption{Summary of mathematical notation}
+    \label{tab:notation}
+    \small
+    \begin{tabularx}{\textwidth}{lX}
+        \toprule
+        \textbf{Symbol} & \textbf{Description}\\
+        \midrule
+        $G$ & Undirected weighted graph\\
+        $V$ & Vertex set\\
+        $E$ & Edge set\\
+        $n$ & Number of vertices\\
+        $W$ & Weighted adjacency matrix\\
+        $w_{ij}$ & Edge weight between vertices $i$ and $j$\\
+        $D$ & Weighted degree matrix\\
+        $L$ & Graph Laplacian matrix\\
+        $I$ & Identity matrix\\
+        $\mathbf{y}$ & Observed graph signal\\
+        $\mathbf{x}$ & Optimization variable\\
+        $\mathbf{x}_{\mathrm{true}}$ & Hidden true signal\\
+        $\widehat{\mathbf{x}}$ & Recovered signal\\
+        $\mathbf{x}_{\mathrm{fake}}$ & Synthetic ground truth\\
+        $\mathbf{y}_{\mathrm{fake}}$ & Corrupted synthetic signal\\
+        $\boldsymbol{\epsilon}$ & Measurement noise\\
+        $\mathbf{o}$ & Outlier corruption vector\\
+        $\lambda$ & Regularization parameter\\
+        $\delta$ & Huber loss threshold\\
+        $\sigma$ & Noise standard deviation, when applicable\\
+        $\rho$ & Data fidelity loss function\\
+        $\mathcal{R}_{G}$ & Graph regularization function\\
+        $J$ & Objective function\\
+        \bottomrule
+    \end{tabularx}
+\end{table}

@@ -1,0 +1,197 @@
+
+\section{Introduction}
+\label{sec:introduction}
+
+\subsection{Background and Motivation}
+
+Graphs provide a mathematical framework for representing
+relationships between interconnected entities. In many
+practical applications, data are associated with the vertices
+of a graph rather than with a regular Euclidean grid.
+Examples include sensor networks, transportation networks,
+communication systems, and environmental monitoring systems.
+
+A graph signal assigns a numerical value to each vertex,
+representing a physical measurement or an attribute of
+the corresponding entity. However, observed graph signals
+may be corrupted by measurement noise, sensor inaccuracies,
+and abnormal observations.
+
+Conventional signal denoising methods that ignore graph
+connectivity may fail to exploit important structural
+relationships between observations. In contrast, graph-based
+signal recovery incorporates the relationships between
+connected vertices to improve the estimation of the
+underlying signal.
+
+The fundamental assumption is that strongly connected
+vertices often exhibit similar signal values. Nevertheless,
+this assumption may not hold uniformly across the entire
+graph, particularly when the underlying signal contains
+sharp regional boundaries or localized events.
+
+Therefore, an effective recovery method must balance noise
+reduction, resistance to outliers, and preservation of
+meaningful signal variations.
+
+\subsection{Problem Statement}
+
+Consider an undirected weighted graph
+
+\begin{equation}
+    G = (V,E,W),
+\end{equation}
+
+where $V$ denotes the vertex set, $E$ denotes the edge set,
+and $W$ represents the weighted adjacency matrix.
+
+Let
+
+\begin{equation}
+    \mathbf{x}_{\mathrm{true}} \in \mathbb{R}^{n}
+\end{equation}
+
+be the unknown underlying graph signal, and let
+
+\begin{equation}
+    \mathbf{y} \in \mathbb{R}^{n}
+\end{equation}
+
+be the observed signal provided in the assignment.
+
+The observation model can be expressed as
+
+\begin{equation}
+    \mathbf{y}
+    =
+    \mathbf{x}_{\mathrm{true}}
+    + \boldsymbol{\epsilon}
+    + \mathbf{o},
+    \label{eq:observation_model}
+\end{equation}
+
+where $\boldsymbol{\epsilon}$ represents ordinary
+measurement noise and $\mathbf{o}$ represents sparse
+outlier corruption.
+
+The objective is to estimate the unknown signal
+$\mathbf{x}_{\mathrm{true}}$ from the observed signal
+$\mathbf{y}$ and the graph structure $G$.
+
+The recovered signal is denoted by
+
+\begin{equation}
+    \widehat{\mathbf{x}}
+    =
+    \mathcal{F}(G,\mathbf{y};\boldsymbol{\theta}),
+\end{equation}
+
+where $\mathcal{F}$ is a graph signal recovery method
+and $\boldsymbol{\theta}$ denotes its hyperparameters.
+
+A major challenge in this assignment is that the true
+signal is not available to the students. Consequently,
+the actual recovery error cannot be directly calculated
+on the assigned dataset.
+
+To address this limitation, a shared synthetic evaluation
+framework is employed to compare candidate recovery methods
+under controlled conditions with known ground-truth signals.
+
+\subsection{Project Objectives}
+
+The objectives of this project are as follows:
+
+\begin{enumerate}
+
+    \item Formulate the graph signal recovery problem
+    using mathematical optimization and graph-based
+    regularization.
+
+    \item Investigate different recovery methods capable
+    of reducing measurement noise and mitigating the
+    influence of outliers.
+
+    \item Construct a reproducible synthetic evaluation
+    framework based on the assigned graph topology.
+
+    \item Evaluate candidate methods across different
+    signal structures, noise intensity levels, and
+    outlier scenarios.
+
+    \item Analyze the influence of hyperparameters on
+    recovery accuracy and signal preservation.
+
+    \item Select a suitable recovery method based on
+    experimental evidence and mathematical reasoning.
+
+    \item Apply the selected method to the assigned
+    graph and produce the required submission file.
+
+\end{enumerate}
+
+\subsection{Scope of the Project}
+
+This project focuses on scalar signal recovery over an
+undirected weighted graph containing 32 vertices.
+
+The graph topology, edge weights, vertex positions, and
+observed signal are provided by the assignment dataset.
+The graph structure is treated as fixed throughout the
+recovery process.
+
+The investigation considers graph-based optimization
+methods and robust estimation techniques. Synthetic
+experiments are conducted using three signal structures:
+gradient signals, regional signals, and localized event
+signals.
+
+The project does not attempt to reconstruct the graph
+topology or obtain the hidden ground-truth signal from
+the instructor.
+
+\subsection{Main Contributions}
+
+The project is organized around the following contributions:
+
+\begin{itemize}
+
+    \item A unified mathematical formulation of graph
+    signal recovery based on data fidelity and
+    graph regularization.
+
+    \item A common evaluation protocol that enables
+    candidate recovery methods to be compared under
+    consistent experimental conditions.
+
+    \item A comparative investigation of recovery
+    accuracy, robustness, and hyperparameter sensitivity.
+
+    \item An evidence-based procedure for selecting
+    a final recovery method and generating the
+    required graph signal estimates.
+
+\end{itemize}
+
+\subsection{Report Organization}
+
+The remainder of this report is organized as follows.
+
+Section~\ref{sec:mathematical_background} presents the
+mathematical foundations and assumptions of graph signal
+recovery.
+
+Section~\ref{sec:proposed_methods} describes the candidate
+recovery methods and their corresponding optimization
+formulations.
+
+Section~\ref{sec:experimental_design} introduces the
+assigned dataset, synthetic data generation process,
+evaluation metrics, and experimental protocol.
+
+Section~\ref{sec:evaluation} presents the experimental
+results, comparative analysis, and final method selection.
+
+Finally, Section~\ref{sec:conclusion} summarizes the
+findings, limitations, and potential directions for
+future investigation.
