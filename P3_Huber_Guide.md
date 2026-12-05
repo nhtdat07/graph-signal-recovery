@@ -71,17 +71,39 @@ P3_TRAINED_BASELINE_LAMBDA = 0.3
 
 1. Run everything down to the P3 cells, as in section 4.
 2. In the **Run training** cell, set `P3_RETRAIN = True`.
-   - To train on more situations, change `P3_SITUATIONS`. For example, `P3_SITUATIONS = list(SITUATIONS.values())` uses all six situations of P1's robustness table.
+   - `P3_SITUATIONS` chooses which situations the knobs are trained on. It can be any subset of `P3_ALL_POSSIBLE_CASES`, and by default it is **all of them**.
    - For a quick look, set `P3_TRIALS = 50`. Use 300, the default `N_TRIALS`, for values you send to P1.
-3. Run that cell. It takes about 10–20 minutes with 300 trials. It shows the stages, the coarse grid and a plot of every pair scored, and it **applies the new knobs straight away** for the rest of the session.
+3. Run that cell. It shows the stages, the coarse grid and a plot of every pair scored, and it **applies the new knobs straight away** for the rest of the session.
+   - Time grows with the number of situations: about 15–25 minutes per situation with 300 trials. All 12 cases take about 3–5 hours with 300 trials, or about 40 minutes with 50 trials.
 4. At the end it prints two lines. **Paste them over the old lines** at the top of the serving cell, then run the serving cell again. This makes the new knobs permanent.
 5. Set `P3_RETRAIN` back to `False`, so "Run All" does not retrain every time.
 
 ⚠️ Do not run two long simulator jobs at the same time. Both slow down a lot.
 
+**Which situations to train on.** The training cell builds the full list from P1's dicts:
+
+```python
+P3_ALL_POSSIBLE_CASES = [{"noise_level": noise_level, "scenario": scenario}
+                         for noise_level in SIGMA for scenario in OUTLIER_SCENARIOS]
+P3_DEFAULT_TRAINING_CASE = [{"noise_level": "mid", "scenario": "O1"}]    # P1's main case
+```
+
+There are 3 noise levels × 4 outlier scenarios, so 12 cases today. If P1 adds a noise level to `SIGMA` or a scenario to `OUTLIER_SCENARIOS`, the list grows by itself. If P1 adds a family to `SIMULATOR_FAMILIES`, nothing needs changing, because every situation is already scored on every family. A retrain with the default `P3_SITUATIONS` then covers the new cases.
+
+Other choices for `P3_SITUATIONS`:
+
+```python
+P3_SITUATIONS = P3_ALL_POSSIBLE_CASES       # default: every case
+P3_SITUATIONS = P3_DEFAULT_TRAINING_CASE    # only P1's main case (what the saved knobs used)
+P3_SITUATIONS = list(SITUATIONS.values())   # the six situations of P1's robustness table
+P3_SITUATIONS = [case for case in P3_ALL_POSSIBLE_CASES if case["noise_level"] == "mid"]
+```
+
+With more than one situation, a knob pair's score is its error averaged over all the chosen situations, so every case counts equally.
+
 ## 6. Current results (tuning seeds)
 
-**Trained knobs:** λ = 0.3, δ = 0.7, from the main case (mid noise, O1 outliers) with 300 trials. The fine stages found nothing better than this pair from the coarse grid. Its neighbour (λ = 0.3, δ = 0.94) scores almost the same, so the choice is not fragile.
+**Trained knobs:** λ = 0.3, δ = 0.7, from the main case only (`P3_DEFAULT_TRAINING_CASE`: mid noise, O1 outliers) with 300 trials. They were trained before the all-cases default existed and have not yet been retrained on all 12 cases. The fine stages found nothing better than this pair from the coarse grid. Its neighbour (λ = 0.3, δ = 0.94) scores almost the same, so the choice is not fragile.
 
 **Coarse grid** (Average error, smaller is better):
 
