@@ -541,3 +541,49 @@ signals during experimental evaluation.
         \bottomrule
     \end{tabularx}
 \end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{Notation of the experimental design}
+    \label{tab:experiment_notation}
+    \small
+    \begin{tabularx}{\textwidth}{lX}
+        \toprule
+        \textbf{Symbol} & \textbf{Description}\\
+        \midrule
+        $\mathbf{p}_i=(p_{i1},p_{i2})$ & Position of vertex $i$\\
+        $\beta$ & Random direction angle\\
+        $\mathbf{a}$ & Projection of the vertex positions onto the direction $\beta$\\
+        $\mathcal{S}$ & Rescaling to the level of the observations\\
+        $\bar{y}$ & Mean of the observations\\
+        $\sigma_x$ & Standard deviation of the synthetic true signal\\
+        $\mathbf{b}$ & Region indicator vector\\
+        $q_{\kappa}(\mathbf{a})$ & $\kappa$-quantile of $\mathbf{a}$\\
+        $P$ & Set of vertices of the localized event\\
+        $\xi$, $\xi_i$ & Random sign (event and outliers)\\
+        $f$, $f_i$ & Random size factor\\
+        $\mathcal{O}$ & Set of outlier vertices\\
+        $h$ & Outlier size of a scenario\\
+        $\mathcal{N}(0,\sigma^{2})$ & Normal distribution with mean 0\\
+        $\mathcal{U}(a,b)$ & Uniform distribution between $a$ and $b$\\
+        $\mathbf{1}[\cdot]$ & Indicator function\\
+        $m_i$ & Weighted average of the neighbors of vertex $i$\\
+        $\mathcal{F}$ & Recovery method\\
+        $\widehat{y}_i$ & Prediction of the hidden reading at vertex $i$\\
+        $u_i$ & Absolute difference between prediction and hidden reading\\
+        $u_{\mathrm{med}}$ & Median of these differences\\
+        $\gamma$ & Difference of two median scores\\
+        $\mathrm{SE}_{\gamma}$ & Bootstrap standard error of $\gamma$\\
+        $s$, $t$ & Signal type and trial index\\
+        $T$ & Number of trials\\
+        $e_{s,t}$ & RMSE of trial $t$ for signal type $s$\\
+        $\overline{e}_{s}$, $\overline{e}$ & Mean RMSE of one signal type and overall\\
+        $k$ & Dataset index over all signal types\\
+        $e_k^{A}$ & RMSE of method $A$ on dataset $k$\\
+        $g_k$, $\overline{g}$ & Difference of two RMSE values and its mean\\
+        $\mathrm{SE}_g$ & Standard error of the mean difference\\
+        $\boldsymbol{\theta}$, $\Theta$ & Hyperparameters and their candidate set\\
+        $\boldsymbol{\theta}^{*}$ & Selected hyperparameters\\
+        \bottomrule
+    \end{tabularx}
+\end{table}

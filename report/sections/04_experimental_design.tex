@@ -4,23 +4,7 @@
 
 \subsection{Assigned Graph Dataset}
 
-The experimental framework is based on the graph
-dataset assigned to the group through the student
-identification mapping procedure.
-
-According to the shared team handoff document,
-the assigned dataset identifier is
-
-\begin{equation}
-    \texttt{20260066}.
-\end{equation}
-
-The dataset contains 32 vertices, weighted
-undirected edges, two-dimensional vertex positions,
-and a scalar observation associated with each vertex.
-
-The same graph topology and edge weights are
-maintained throughout the experimental process.
+The assignment notebook~\cite{assignment_notebook} assigns case \texttt{20260066} to the group, based on the representative student ID 2670265. Table~\ref{tab:dataset} summarizes this case.
 
 \begin{table}[H]
     \centering
@@ -32,211 +16,133 @@ maintained throughout the experimental process.
         \midrule
         Dataset identifier & 20260066\\
         Number of vertices & 32\\
-        Number of edges & TBD\\
-        Graph type & Undirected weighted graph\\
+        Number of edges & 81\\
+        Graph type & Undirected, weighted, connected\\
+        Edge weights & From 0.464 to 0.998\\
+        Vertex degrees & From 4 to 8\\
         Vertex positions & Two-dimensional coordinates\\
-        Observations & Scalar graph signal\\
-        Ground truth & Not publicly available\\
+        Observations $\mathbf{y}$ & One value per vertex, from 18.19 to 24.72\\
+        Mean and standard deviation of $\mathbf{y}$ & 21.57 and 1.57\\
+        Ground truth & Not available\\
         Data source & \texttt{public\_cases.json}\\
         \bottomrule
     \end{tabularx}
 \end{table}
 
+The same graph and edge weights are used in all experiments. Because the case identifiers of the current file are described as illustrative~\cite{assignment_readme}, all results have to be recomputed if the data file is replaced.
+
 \subsection{Synthetic Data Generation}
 
-Since the ground-truth signal of the assigned
-dataset is unavailable, direct evaluation of
-recovery accuracy is not possible.
-
-A shared simulator is therefore used to generate
-synthetic ground-truth signals on the assigned
-graph.
-
-For each experimental trial, a synthetic signal
-
-\begin{equation}
-    \mathbf{x}_{\mathrm{fake}}\in\mathbb{R}^{n}
-\end{equation}
-
-is generated and subsequently corrupted by
-measurement noise and optional outliers:
-
-\begin{equation}
+Since the true signal behind $\mathbf{y}$ is unknown, the error of a method cannot be measured on the observations themselves. A shared simulator therefore creates data on the same graph for which the true signal is known, as is done in simulation studies of statistical methods~\cite{morris2019simulation}:
+\[
     \mathbf{y}_{\mathrm{fake}}
     =
     \mathbf{x}_{\mathrm{fake}}
     +
     \boldsymbol{\epsilon}
     +
-    \mathbf{o}.
-\end{equation}
+    \mathbf{o},
+\]
+where $\boldsymbol{\epsilon}$ is measurement noise and $\mathbf{o}$ contains the outliers, both of which are described in Section~\ref{subsec:noise_outliers}. A recovery method receives only $\mathbf{y}_{\mathrm{fake}}$ and the graph, so that its estimate can afterwards be compared with $\mathbf{x}_{\mathrm{fake}}$.
 
-The recovery method receives only the corrupted
-signal and the graph structure.
+Three types of $\mathbf{x}_{\mathrm{fake}}$ are used, each testing a different ability:
+\begin{itemize}[nosep]
+    \item \textbf{Gradient:} keeping a gradual trend while removing noise.
+    \item \textbf{Regions:} keeping a sharp boundary instead of smoothing it away.
+    \item \textbf{Event:} keeping a small real anomaly instead of treating it as outliers.
+\end{itemize}
 
-Its estimate is then compared against the
-known synthetic ground truth.
+All three types are built from the vertex positions $\mathbf{p}_i=(p_{i1},p_{i2})$, which are projected onto the unit vector $(\cos\beta,\sin\beta)$ of a random direction $\beta\sim\mathcal{U}(0,2\pi)$. This gives the vector $\mathbf{a}=(a_0,\ldots,a_{n-1})^{\top}$ with
+\[
+    a_i = p_{i1}\cos\beta + p_{i2}\sin\beta.
+\]
 
-\subsubsection{Gradient Signal}
+To make the synthetic signals comparable to the real observations, a vector $\mathbf{z}\in\mathbb{R}^{n}$ is rescaled to their level by
+\[
+    \mathcal{S}(\mathbf{z})_i
+    =
+    \bar{y}
+    +
+    \sigma_x\,
+    \frac{z_i-\bar{z}}{\operatorname{sd}(\mathbf{z})},
+    \qquad
+    \sigma_x=\sqrt{\operatorname{var}(\mathbf{y})-\sigma^{2}},
+\]
+where $\bar{y}=21.57$ is the mean of $\mathbf{y}$ and $\sigma=0.7$ is the middle noise level. The resulting spread $\sigma_x\approx1.41$ follows from the assumption that the noise is independent of the signal. The direction $\beta$, like every other random quantity, is drawn again in each trial so that no method can adapt to one particular direction, boundary or patch.
 
-The gradient signal represents a smoothly varying
-signal across the spatial positions of the graph.
+\textit{Gradient signal}
 
-This scenario evaluates the ability of a recovery
-method to reduce noise while maintaining gradual
-spatial variations.
+This is a tilted plane over the vertex positions, obtained by rescaling the projections directly: $\mathbf{x}_{\mathrm{fake}}=\mathcal{S}(\mathbf{a})$.
 
-\todo{Insert the exact gradient generation formula
-from the simulator implementation.}
+\textit{Regional signal}
 
-\subsubsection{Regional Signal}
+A straight boundary perpendicular to the direction $\beta$ splits the vertices into two regions, marked by the vector $\mathbf{b}=(b_0,\ldots,b_{n-1})^{\top}$:
+\[
+    b_i
+    =
+    \begin{cases}
+        1, & a_i>q_{\kappa}(\mathbf{a}),\\
+        0, & \text{otherwise},
+    \end{cases}
+    \qquad
+    \mathbf{x}_{\mathrm{fake}}=\mathcal{S}(\mathbf{b}).
+\]
+Here $q_{\kappa}(\mathbf{a})$ is the $\kappa$-quantile of $\mathbf{a}$, and drawing $\kappa\sim\mathcal{U}(0.3,0.7)$ ensures that neither region is very small. The resulting jump between the two regions is about 3 units.
 
-The regional signal contains two spatial regions
-with distinct signal levels and a relatively
-sharp boundary.
+\textit{Localized event signal}
 
-This scenario evaluates whether a recovery method
-can reduce noise without excessively smoothing
-meaningful regional transitions.
-
-\todo{Insert the exact regional signal generation
-formula from the simulator implementation.}
-
-\subsubsection{Localized Event Signal}
-
-The localized event signal contains a smoothly
-varying background with a small region of
-unusual but meaningful signal values.
-
-This scenario evaluates whether a recovery method
-can distinguish localized signal events from
-measurement corruption.
-
-\todo{Insert the exact event generation formula
-from the simulator implementation.}
+This type starts from a gradient signal $\mathcal{S}(\mathbf{a})$ and then raises or lowers a small patch of it:
+\[
+    x_{\mathrm{fake},i}
+    =
+    \mathcal{S}(\mathbf{a})_i
+    +
+    2\,\xi f\,\mathbf{1}[i\in P].
+\]
+The patch $P$ consists of one randomly chosen vertex together with all its neighbors, the sign $\xi\in\{-1,+1\}$ is random, and $f\sim\mathcal{U}(0.75,1.25)$. The signal is not rescaled after this shift.
 
 \subsection{Noise and Outlier Modeling}
+\label{subsec:noise_outliers}
 
-\subsubsection{Noise Intensity Levels}
+The noise is Gaussian, $\epsilon_i\sim\mathcal{N}(0,\sigma^{2})$, and is independent and equally strong at all vertices. Three levels are used: $\sigma=0.5$ (low), $0.7$ (middle, used in the main case) and $1.0$ (high). The middle value is estimated from $\mathbf{y}$: after fitting a plane over the vertex positions, the residuals have a standard deviation of about $0.7$. This estimate assumes a gradient-like true signal, since any other structure would be counted as noise. The low and high levels are included to cover its uncertainty.
 
-Three levels of measurement noise are considered
-to evaluate recovery performance under different
-degrees of signal corruption.
-
-\begin{table}[H]
-    \centering
-    \caption{Measurement noise configurations}
-    \label{tab:noise_levels}
-    \begin{tabular}{lll}
-        \toprule
-        \textbf{Level} &
-        \textbf{Description} &
-        \textbf{Parameter}\\
-        \midrule
-        Low & Low-intensity noise & TBD\\
-        Mid & Medium-intensity noise & TBD\\
-        High & High-intensity noise & TBD\\
-        \bottomrule
-    \end{tabular}
-\end{table}
-
-The default experimental configuration uses
-the medium noise level.
-
-\subsubsection{Outlier Scenarios}
-
-Four outlier scenarios are considered to
-evaluate robustness under different patterns
-of abnormal observations.
-
+Outliers are added only to a small set $\mathcal{O}$ of vertices:
+\[
+    o_i
+    =
+    \begin{cases}
+        \xi_i\, f_i\, h, & i\in\mathcal{O},\\
+        0, & \text{otherwise},
+    \end{cases}
+\]
+with a random sign $\xi_i\in\{-1,+1\}$, a random factor $f_i\sim\mathcal{U}(0.75,1.25)$ and a size $h$ that depends on the scenario, as summarized in Table~\ref{tab:outlier_scenarios}.
 \begin{table}[H]
     \centering
     \caption{Outlier scenarios}
     \label{tab:outlier_scenarios}
-    \begin{tabularx}{\textwidth}{llX}
+    \begin{tabularx}{\textwidth}{llcX}
         \toprule
         \textbf{Scenario} &
-        \textbf{Count} &
-        \textbf{Description}\\
+        \textbf{Vertices} &
+        $\boldsymbol{h}$ &
+        \textbf{Purpose}\\
         \midrule
-        O0 & 0 & No outliers\\
-        O1 & 3 & Three small outliers\\
-        O2 & 3 & Three large outliers\\
-        O3 & 2 & Two adjacent outliers\\
+        O0 & None & -- & Check that nothing is harmed\\
+        O1 (main) & 3 random & 2 & Mild outliers, hard to detect\\
+        O2 & 3 random & 4 & Strong outliers\\
+        O3 & 2 adjacent & 3 & Outliers supporting each other\\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-Scenario O1 is used as the default outlier
-configuration.
+In O3, the two vertices are the ends of a random edge and share the same sign. O1 is chosen as the main scenario because the largest residual of the fitted plane is only about $2.2\sigma$, which suggests that $\mathbf{y}$ contains no strong outliers. Together with the middle noise level, it forms the main case of all experiments.
 
-\todo{Document the exact outlier magnitudes,
-sampling distributions, and node selection
-procedures from the simulator.}
+\subsection{Evaluation Metric and Reference}
+\label{subsec:metrics}
+\label{subsec:raw_reference}
 
-\subsection{Baseline Methods}
-
-\subsubsection{Raw Observation Baseline}
-
-The raw observation baseline performs no signal
-recovery:
-
-\begin{equation}
-    \widehat{\mathbf{x}}=\mathbf{y}.
-\end{equation}
-
-Its RMSE provides a reference for determining
-whether a candidate recovery method improves
-upon the original corrupted observations.
-
-This baseline is included for evaluation
-purposes only and is not considered a valid
-final recovery solution.
-
-\subsubsection{Weighted Neighbor Blending}
-
-A weighted neighbor blending method is included
-as a simple reference approach.
-
-The weighted average of neighboring observations
-for vertex $i$ is
-
-\begin{equation}
-    m_i
-    =
-    \frac{
-        \sum_{j=0}^{n-1}W_{ij}y_j
-    }{
-        \sum_{j=0}^{n-1}W_{ij}
-    },
-\end{equation}
-
-assuming that vertex $i$ has positive weighted degree.
-
-The recovered signal is calculated as
-
-\begin{equation}
-    \widehat{x}_i
-    =
-    (1-\alpha)y_i+\alpha m_i,
-\end{equation}
-
-where $\alpha\in[0,1]$ determines the mixing
-ratio between the original observation and the
-weighted neighbor average.
-
-The reference configurations consider
-
-\begin{equation}
-    \alpha\in\{0.25,0.50,0.75\}.
-\end{equation}
-
-\subsection{Evaluation Metrics}
-
-For each trial $t$ and signal type $s$, the
-recovery error is measured using RMSE:
-
-\begin{equation}
+For each trial $t$ and signal type $s$, the recovery error of a method is measured by the RMSE between its estimate and the synthetic truth:
+\[
     e_{s,t}
     =
     \sqrt{
@@ -248,20 +154,15 @@ recovery error is measured using RMSE:
             x_{\mathrm{fake},s,t,i}
         \right)^2
     }.
-\end{equation}
-
-For $T$ trials, the mean RMSE of signal type
-$s$ is
-
-\begin{equation}
+\]
+These errors are first averaged over the $T=300$ trials of each signal type,
+\[
     \overline{e}_{s}
     =
     \frac{1}{T}
-    \sum_{t=1}^{T}e_{s,t}.
-\end{equation}
-
-The overall average RMSE is
-
+    \sum_{t=1}^{T}e_{s,t},
+\]
+and the three results are then combined into the overall average RMSE, which gives equal importance to the three signal types:
 \begin{equation}
     \overline{e}
     =
@@ -276,117 +177,158 @@ The overall average RMSE is
     \label{eq:overall_rmse}
 \end{equation}
 
-Equal importance is assigned to the three
-synthetic signal types.
+These errors are read against a simple reference, which shows what a candidate method should at least improve upon. It performs no recovery and returns its input unchanged, $\widehat{\mathbf{x}}=\mathbf{y}$, so it cannot be chosen as the final method. On synthetic data its input is $\mathbf{y}_{\mathrm{fake}}$, and a method with a larger RMSE than this reference has moved the signal farther from the truth than doing nothing would.
 
 \subsection{Hyperparameter Selection}
+\label{subsec:tuning}
 
-Candidate hyperparameters are evaluated using
-the shared simulator.
+Each candidate method is tuned by its own author on the shared simulator. Tuning uses a separate set of synthetic datasets so that the datasets on which the methods are later ranked play no part in choosing their hyperparameters.
 
-For methods that employ a regularization
-parameter $\lambda$, the initial search grid is
-
-\begin{equation}
-    \Lambda
-    =
-    \{0.03,0.1,0.3,1,3,10\}.
-\end{equation}
-
-If the lowest average RMSE occurs at a boundary
-of the search grid, additional values may be
-evaluated beyond that boundary.
-
-A candidate configuration is selected according
-to
-
-\begin{equation}
+Writing $\Theta$ for the set of candidate configurations of a method, the selected one is the configuration with the smallest overall average RMSE in the main case:
+\[
     \boldsymbol{\theta}^{*}
     =
     \argmin_{\boldsymbol{\theta}\in\Theta}
-    \overline{e}(\boldsymbol{\theta}),
-\end{equation}
+    \overline{e}(\boldsymbol{\theta}).
+\]
+A single configuration is chosen for all three signal types, because the type of the true signal behind the real observations is not known.
 
-where $\Theta$ represents the set of candidate
-hyperparameter configurations.
+A computationally expensive method may be tuned with fewer than $T=300$ trials. Once its author has delivered it, a configuration is not changed any more: every method is ranked and checked exactly as delivered.
 
-A single configuration is selected across
-the three signal types rather than tuning a
-different configuration for each signal type.
+\subsection{Method Health Check}
+\label{subsec:health_check}
 
-\subsection{Experimental Protocol}
-
-The shared evaluation protocol consists of
-the following stages.
-
-\begin{enumerate}
-
-    \item Load the assigned graph dataset and
-    initialize the simulator.
-
-    \item Implement each recovery method using
-    the agreed function interface.
-
-    \item Conduct a preliminary execution test
-    using 20 trials.
-
-    \item Evaluate candidate hyperparameter
-    configurations using the shared scoreboard.
-
-    \item Identify a configuration with low
-    overall average RMSE.
-
-    \item Evaluate the selected configuration
-    across the three noise levels.
-
-    \item Evaluate the selected configuration
-    across the four outlier scenarios.
-
-    \item Consolidate the experimental results
-    for comparative analysis.
-
-\end{enumerate}
-
-The default scoreboard evaluates 300 trials
-for each of the three signal types, corresponding
-to 900 method executions per configuration.
-
-A reduced trial count may be used for preliminary
-experiments involving computationally expensive
-methods.
-
-For the final comparison, all methods should be
-evaluated using identical trial counts and
-random seed sets.
-
-\subsection{Reproducibility}
-
-To ensure reproducibility, the following
-conditions are maintained:
-
-\begin{itemize}
-
-    \item Identical graph topology and edge weights.
-
-    \item Identical synthetic signal generation
-    procedures.
-
-    \item Consistent noise and outlier configurations.
-
-    \item A shared random seed set.
-
-    \item Deterministic recovery methods.
-
-    \item Consistent evaluation metrics.
-
-    \item Explicitly recorded hyperparameter
-    configurations.
-
+Before the methods are compared, each of them is checked for basic faults that would make its results unreliable. The following conditions are verified:
+\begin{itemize}[nosep]
+    \item the output contains exactly one finite value for every vertex;
+    \item two runs on the same input give the same output;
+    \item neither the graph nor the input readings are modified;
+    \item every hyperparameter is declared by name, so that a misspelled name raises an error instead of being silently ignored;
+    \item when each vertex of the real observations is hidden as described in Section~\ref{subsec:hide_predict}, the iteration settles;
+    \item adding $100$ to every reading raises every estimate by $100$.
 \end{itemize}
 
-The experimental implementation is organized
-within the shared assignment notebook.
+The last condition exposes a method taking values from somewhere other than its input, such as the real observations instead of the synthetic ones. A failed condition does not reject a method automatically, but its cause is examined before the method is ranked.
 
-\todo{Record the final software versions,
-simulator configuration, and computational
-environment used for the experiments.}
+\subsection{Ranking}
+\label{subsec:ranking}
+
+The candidate methods are ranked by the overall average $\overline{e}$ of~\eqref{eq:overall_rmse}, computed in the main case, where a smaller value is better. However, a very small difference between two methods may be due to chance alone, so its size is compared with its standard error.
+
+All methods receive the same $3T=900$ datasets, indexed by $k$. The difference between a method $A$ and a method $B$ can therefore be taken dataset by dataset so that the difficulty of each dataset largely cancels out:
+\[
+    g_k = e_k^{A}-e_k^{B},
+    \qquad
+    \overline{g} = \frac{1}{3T}\sum_{k=1}^{3T} g_k,
+    \qquad
+    \mathrm{SE}_g = \frac{\operatorname{sd}(g)}{\sqrt{3T}}.
+\]
+Here $e_k^{A}$ is the RMSE of method $A$ on dataset $k$, $\overline{g}$ equals the difference between the two overall averages, and $\operatorname{sd}(g)$ is the sample standard deviation of the 900 differences.
+
+Taking $B$ as the method with the smallest $\overline{e}$, a method $A$ is regarded as tied with it if $\overline{g}\leq\mathrm{SE}_g$. This adapts the one standard error rule, which selects the most parsimonious model whose prediction error is not much worse than the smallest one~\cite{chen2021onese}, with the standard error taken here from the paired differences. Among tied methods, the simpler one is placed first, using the following order agreed in advance, from the simplest to the most complex:
+\begin{enumerate}[nosep]
+    \item Laplacian smoothing;
+    \item Huber data fidelity;
+    \item $\ell_1$ or total variation based recovery;
+    \item outlier detection followed by smoothing.
+\end{enumerate}
+
+The ranked list is built once, one place at a time. Among the methods not yet placed, the one with the smallest $\overline{e}$ is found, the simplest method tied with it takes the next place, and the procedure is repeated until every method has been placed.
+
+\subsection{Robustness Check}
+\label{subsec:robustness}
+
+The ranked list of Section~\ref{subsec:ranking} is built from the main case only, but the noise and the outliers of the real observations are unknown. Each method is therefore also evaluated in five further situations, each of which changes one aspect of the main case, as shown in Table~\ref{tab:situations}.
+\begin{table}[H]
+    \centering
+    \caption{Main case and robustness situations}
+    \label{tab:situations}
+    \begin{tabular}{lcc}
+        \toprule
+        \textbf{Situation} & $\boldsymbol{\sigma}$ & \textbf{Outliers}\\
+        \midrule
+        Main case & 0.7 & O1\\
+        \midrule
+        Less noise & 0.5 & O1\\
+        More noise & 1.0 & O1\\
+        No outliers & 0.7 & O0\\
+        Strong outliers & 0.7 & O2\\
+        Adjacent outliers & 0.7 & O3\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+In each of these five situations, the overall average RMSE of a method is compared with that of the raw observation reference of Section~\ref{subsec:raw_reference} on the same datasets. A method fails the check if its error is the larger one in at least one situation.
+
+A failure does not change the place of a method in the ranked list. Its implementation is first examined for a fault, and if one is found, it is corrected and all methods are evaluated again. Otherwise, the situation in which the method failed and the size of the difference are reported as a limitation of that method.
+
+\subsection{Hide-and-Predict Check}
+\label{subsec:hide_predict}
+
+\subsubsection{Procedure}
+
+The results of the simulator rest on assumptions about the true signal, the noise and the outliers. A second check therefore uses the real observations themselves: the reading of one vertex is hidden, a method predicts it from the remaining readings, and the prediction is compared with the hidden value. This is repeated for every vertex, in the manner of a leave-one-out cross-validation~\cite{stone1974cross}.
+
+A candidate method $\mathcal{F}$ expects a reading at every vertex, and hiding one is not part of its interface. The hidden reading is therefore replaced by a value that the method itself supports, which is found iteratively. The starting value is the weighted average of the neighboring readings,
+\[
+    m_i
+    =
+    \frac{
+        \sum_{j=0}^{n-1}W_{ij}y_j
+    }{
+        \sum_{j=0}^{n-1}W_{ij}
+    },
+\]
+whose denominator is positive because the graph is connected. The method is then run repeatedly. After each run, its estimate at vertex $i$ replaces the input value there, until this value changes by less than $10^{-6}$ or $500$ runs have been made. The last value is the prediction $\widehat{y}_i$ of the hidden reading. A vertex that does not settle within the limit is counted and reported.
+
+When the iteration settles, the input at vertex $i$ equals the estimate there, so the residual of the data term at that vertex is zero. The squared and Huber losses have zero slope at a zero residual, so for these data fidelities, including total variation regularization with a squared data term, the result is the same as if the term had been removed, although with total variation that solution need not be unique. For an $\ell_1$ data fidelity, whose slope does not vanish at zero, and for outlier detection followed by smoothing, the procedure is only an approximation, and the results of such methods are marked as approximate.
+
+\subsubsection{Score and Decision Rule}
+\label{subsubsec:hp_rule}
+
+The prediction of a method at each vertex is compared with the hidden reading, and the absolute differences are summarized by their median:
+\[
+    u_i = |\widehat{y}_i-y_i|,
+    \qquad
+    u_{\mathrm{med}} = \operatorname{median}(u_0,\ldots,u_{n-1}),
+\]
+where a smaller value is better. The median is used instead of the mean so that a few faulty readings do not dominate the score. Since each prediction is compared with a noisy reading rather than with the true value, the score cannot be expected to reach zero, even for a method that recovers the true values exactly.
+
+The raw observation reference of Section~\ref{subsec:raw_reference} cannot be used here, because the reading that it would return is the hidden one. Its role is taken by the neighbor average, which predicts $\widehat{y}_i=m_i$ directly from the neighboring readings. Like the raw observation reference, it cannot be chosen as the final method, but a candidate that is clearly worse than it, in the sense defined below, requires further investigation.
+
+With only $n=32$ predictions, a small difference between two scores may easily arise by chance. A method $A$ is therefore compared with another method $B$ through the difference of their scores,
+\[
+    \gamma = u_{\mathrm{med}}^{A}-u_{\mathrm{med}}^{B},
+\]
+and through the standard error of this difference, which is estimated by bootstrapping~\cite{efron1979bootstrap}. The $n$ vertices are drawn at random with replacement, the same draw is used for both methods, and the difference of the two medians is recorded. This is repeated $2000$ times with a fixed random seed so that the result can be reproduced, and $\mathrm{SE}_{\gamma}$ is the standard deviation of the recorded differences. Method $A$ is called clearly worse than method $B$ if $\gamma>\mathrm{SE}_{\gamma}$, which carries the idea of the tie rule of Section~\ref{subsec:ranking} over to this check.
+
+Hide-and-predict does not build a ranking of its own. It tests the ranked list obtained from the simulator, starting from the top, against the candidate with the smallest $u_{\mathrm{med}}$ and against the neighbor average:
+\begin{enumerate}[nosep]
+    \item The first method of the list is chosen if it is not clearly worse than the best candidate.
+    \item Otherwise, the second method of the list is tested in the same way.
+    \item If both of them are clearly worse than the best candidate, no method is chosen and the cause is investigated.
+    \item A method that would be chosen but is clearly worse than the neighbor average is not accepted either, and the cause is investigated.
+\end{enumerate}
+
+An investigation examines the implementations, the vertices with the largest differences and the agreement between synthetic and real data. If the simulator is changed as a result, all methods are evaluated again.
+
+\subsubsection{Limitations of the Check}
+
+Passing this check means that no clear problem has been found, not that the chosen method is accurate. With only $32$ noisy readings, only fairly large differences can be detected, and $\mathrm{SE}_{\gamma}$ is a rough estimate because neighboring predictions are related. The check also says little about how a method treats an individual faulty reading, and the scores of the methods marked as approximate are only approximations.
+
+\subsection{Protocol and Reproducibility}
+\label{subsec:protocol}
+\label{subsec:reproducibility}
+
+The elements described above are applied in a fixed order, so that no decision can be adapted to the results that follow it:
+\begin{enumerate}[nosep]
+    \item Each author tunes the hyperparameters of their method and delivers it together with the selected configuration (Section~\ref{subsec:tuning}).
+    \item Every delivered method undergoes the health check (Section~\ref{subsec:health_check}).
+    \item The methods are ranked in the main case, on synthetic datasets that played no part in tuning (Section~\ref{subsec:ranking}).
+    \item The robustness check evaluates them in the five further situations (Section~\ref{subsec:robustness}).
+    \item The hide-and-predict check tests the first method of the ranked list on the real observations and, if necessary, the second (Section~\ref{subsec:hide_predict}).
+\end{enumerate}
+
+The method that passes the last step is the final one. It is applied to the real observations of the assigned graph, and the result is discussed in Section~\ref{sec:evaluation}. If no method passes, the cause is investigated before any choice is made.
+
+Every synthetic dataset is generated by its own random number generator, whose seed is determined by the seed set, the signal type, the noise level, the outlier scenario and the trial index, so that a run can be repeated exactly. Tuning and ranking use different seed sets, and the bootstrap of Section~\ref{subsubsec:hp_rule} uses a fixed seed. The simulator, the checks and the methods are implemented in the shared assignment notebook, and repeating the results requires the same data file, the same notebook and compatible versions of the numerical libraries. The results are listed together with the hyperparameters that produced them.
