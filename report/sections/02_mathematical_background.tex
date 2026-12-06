@@ -401,6 +401,154 @@ The derivative is
 The bounded derivative reduces the influence
 of extreme residuals compared with squared loss.
 
+\paragraph{Scaling used by the Huber-based method.}
+Equation~\eqref{eq:huber_loss} is the scaling
+introduced by Huber~\cite{huber1964robust}.
+The Huber-based method of
+Section~\ref{subsec:huber_method} instead uses
+the scaling of Boyd and
+Vandenberghe~\cite[Sec.~6.1.2]{boyd2004convex},
+who call it the Huber penalty function:
+
+\begin{equation}
+    \varphi_{\delta}(r)=
+    \begin{cases}
+        r^2,
+        & |r|\leq\delta,\\[2mm]
+        \delta\left(2|r|-\delta\right),
+        & |r|>\delta.
+    \end{cases}
+    \label{eq:huber_penalty_bv}
+\end{equation}
+
+Comparing the two branches of
+\eqref{eq:huber_loss} and
+\eqref{eq:huber_penalty_bv} shows that
+
+\begin{equation}
+    \varphi_{\delta}(r)=2\rho_{\delta}(r)
+    \qquad\text{for every } r\in\mathbb{R}.
+    \label{eq:huber_scaling_relation}
+\end{equation}
+
+The two functions therefore have the same
+threshold $\delta$, the same switch from a
+quadratic to a linear branch, and the same
+convexity. They differ only by the constant
+factor $2$.
+
+The Huber-based method minimizes
+
+\begin{equation}
+    J_{\delta}(\mathbf{x})
+    =
+    \sum_{i=0}^{n-1}
+    \varphi_{\delta}(y_i-x_i)
+    +
+    \lambda\,\mathbf{x}^{\top}L\mathbf{x}.
+    \label{eq:huber_objective_bv}
+\end{equation}
+
+\begin{proposition}
+\label{prop:huber_scaling_equivalence}
+For every $\lambda\geq 0$ and $\delta>0$,
+
+\begin{equation}
+    J_{\delta}(\mathbf{x})
+    =
+    2\left[
+        \sum_{i=0}^{n-1}
+        \rho_{\delta}(x_i-y_i)
+        +
+        \frac{\lambda}{2}\,
+        \mathbf{x}^{\top}L\mathbf{x}
+    \right].
+\end{equation}
+
+Consequently, the objective
+\eqref{eq:huber_objective_bv} and the
+bracketed objective written with
+$\rho_{\delta}$ have the same minimizers,
+with the same values of $\lambda$ and
+$\delta$.
+\end{proposition}
+
+\begin{proof}
+Since $\rho_{\delta}$ depends only on $|r|$,
+$\rho_{\delta}(x_i-y_i)=\rho_{\delta}(y_i-x_i)$.
+Substituting \eqref{eq:huber_scaling_relation}
+into \eqref{eq:huber_objective_bv} and factoring
+out $2$ gives the identity. Multiplying an
+objective by a positive constant does not change
+where its minimum is attained.
+\end{proof}
+
+The scaling in \eqref{eq:huber_penalty_bv} is
+chosen for the following reasons.
+
+\begin{enumerate}
+
+    \item \textbf{The Laplacian method is an
+    exact special case with the same $\lambda$.}
+    Inside the threshold, $\varphi_{\delta}(r)=r^2$
+    is the squared error itself, without a factor
+    $\frac{1}{2}$. If $\delta$ is larger than every
+    residual, \eqref{eq:huber_objective_bv} becomes
+    $\|\mathbf{y}-\mathbf{x}\|_2^2
+    +\lambda\,\mathbf{x}^{\top}L\mathbf{x}$, whose
+    gradient condition is
+    $(I+\lambda L)\mathbf{x}=\mathbf{y}$, i.e.\
+    \eqref{eq:laplacian_solution} with the same
+    $\lambda$. The regularization parameter thus has
+    the same meaning in the Laplacian and the Huber
+    methods, their tuning grids can be compared value
+    by value, and the Laplacian baseline is obtained
+    from the Huber implementation by choosing a very
+    large $\delta$. By contrast, combining
+    \eqref{eq:huber_loss} with
+    $\lambda\,\mathbf{x}^{\top}L\mathbf{x}$ would
+    give $(I+2\lambda L)\mathbf{x}=\mathbf{y}$ in the
+    same limit, so every value of $\lambda$ would act
+    twice as strongly as in the Laplacian method.
+
+    \item \textbf{It is the standard form for
+    robust fitting in convex optimization.}
+    Boyd and Vandenberghe present
+    \eqref{eq:huber_penalty_bv} as a convex penalty
+    that is quadratic for small residuals and linear
+    for large ones, and use it to fit data that
+    contain outliers~\cite[Sec.~6.1.2]{boyd2004convex}.
+    This is the setting of the present problem, and
+    the convexity of $J_{\delta}$ follows directly
+    from that reference together with the positive
+    semidefiniteness of $L$.
+
+    \item \textbf{The reweighting is expressed
+    relative to the squared error.}
+    The derivative of \eqref{eq:huber_penalty_bv} is
+    $2r$ for $|r|\leq\delta$ and
+    $2\delta\operatorname{sign}(r)$ otherwise. Its
+    ratio to the squared-error derivative $2r$ is $1$
+    inside the threshold and $\delta/|r|$ outside. This
+    ratio is the weight given to each observation by
+    the iterative algorithm of
+    Section~\ref{subsec:huber_method}. A weight of $1$
+    means that the observation is treated exactly as in
+    the Laplacian method.
+
+    \item \textbf{The report matches the code.}
+    The implementation evaluates
+    \eqref{eq:huber_penalty_bv} directly, so the
+    values of $\lambda$, $\delta$ and of the objective
+    reported for this method are the values computed by
+    the code.
+
+\end{enumerate}
+
+The threshold $\delta$ has the same meaning in both
+scalings. Only $\lambda$ depends on the scaling, which
+is why the convention is fixed here, once.
+
 \subsubsection{Graph Total Variation}
 
 Graph total variation is defined as
@@ -536,6 +684,8 @@ signals during experimental evaluation.
         $\delta$ & Huber loss threshold\\
         $\sigma$ & Noise standard deviation, when applicable\\
         $\rho$ & Data fidelity loss function\\
+        $\varphi_{\delta}$ & Huber penalty in the scaling of~\cite{boyd2004convex}, $\varphi_{\delta}=2\rho_{\delta}$\\
+        $J_{\delta}$ & Objective of the Huber-based method\\
         $\mathcal{R}_{G}$ & Graph regularization function\\
         $J$ & Objective function\\
         \bottomrule
