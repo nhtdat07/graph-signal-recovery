@@ -1,14 +1,962 @@
 \subsection{Huber-Based Robust Signal Recovery}
 \label{subsec:huber_method}
 
+% ------------------------------------------------------------------
+% Owner: P3.
+% The introduction below (before the first subsubsection) motivates
+% the method. It reuses examples and tables of the Laplacian section
+% (Section~\ref{subsec:laplacian_method}) instead of repeating them.
+% Please keep these labels in 03_1_laplacian.tex:
+%   ex:mean, ex:chain_laplacian, tab:chain_balance, tab:locality,
+%   eq:laplacian_balance, prop:laplacian_mean.
+% All numbers in this introduction are illustrative examples computed
+% by P3; they are not simulator results.
+% ------------------------------------------------------------------
+
+The Laplacian-based method of Section~\ref{subsec:laplacian_method}
+scores the fit to the observations with the squared error. This works
+well when every reading has only small noise. But the assignment's
+data may also contain outliers: a few sensors whose readings are wrong
+by a lot (Section~\ref{subsec:noise_outliers}). This section replaces
+the squared error by the Huber penalty, which treats small misses
+exactly as before but limits how much a large miss can matter. Before
+writing down the method, we first show on small examples (our own
+computations) why the squared error is so sensitive to outliers, and
+how one outlier on a graph also drags its honest neighbours away. This
+tells us what a better fidelity term must do. Throughout this section
+we write the squared error without the factor $\frac{1}{2}$ used in
+Section~\ref{subsec:laplacian_method}, so the slope of $(y_i-x_i)^2$ is
+$2(x_i-y_i)$. This does not change any estimate; the reason for the
+choice is explained in Section~\ref{subsubsec:huber_formulation}
+(``A note on the factor $\frac{1}{2}$'').
+
+\paragraph{One outlier dominates the squared error.}
+Example~\ref{ex:mean} showed that minimizing the squared error over a
+single value gives the mean. Here is the weak side of that rule.
+
+\begin{example}[A broken thermometer]
+\label{ex:mean_outlier}
+Add a fourth thermometer to the room of Example~\ref{ex:mean}, but a
+broken one that reads $30$, so $y=(19,20,21,30)$. The squared-error
+best guess is still the mean, $(19+20+21+30)/4=22.5$, even though three
+of the four thermometers agree on about $20$.
+Table~\ref{tab:mean_outlier} shows why. If we guess $20$, the broken
+reading alone adds $100$ to the score, more than the three good
+readings together, so the best guess is dragged towards it.
+\end{example}
+
+\begin{table}[H]
+    \centering
+    \caption{Squared-error score of two candidate values for the
+    observations $(19,20,21,30)$}
+    \label{tab:mean_outlier}
+    \begin{tabular}{rlr}
+        \toprule
+        $g$ & $(19-g)^2+(20-g)^2+(21-g)^2+(30-g)^2$ & Total\\
+        \midrule
+        20 & $1+0+1+\mathbf{100}$ & 102\\
+        22.5 & $12.25+6.25+2.25+\mathbf{56.25}$ & \textbf{77}\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Squaring is what makes big misses expensive, which is one reason we
+use the squared error in the first place
+(Section~\ref{subsubsec:laplacian_formulation}). But it is also
+exactly what lets one bad reading outvote many good ones. Least
+squares is well known to be very sensitive to such unusual
+data~\cite{fox2018robust}.
+
+\paragraph{Outlier infection on a graph.}
+On a graph, the damage does not stay at the outlier. Take again the
+chain of three sensors of Section~\ref{subsubsec:laplacian_derivation},
+with $w_{12}=w_{23}=1$ and $\mathbf{y}=(20.2,\,25,\,19.8)^{\top}$. The
+true value is $20$ everywhere: sensors $1$ and $3$ have small noise
+($+0.2$ and $-0.2$), and sensor $2$ is broken ($+5$). The perfect
+answer is $(20,20,20)$, and we measure how far off we are with the
+RMSE~\eqref{eq:rmse}. Copying the readings gives
+$\mathrm{RMSE}=\sqrt{(0.2^2+5^2+0.2^2)/3}\approx 2.89$, and almost all
+of that comes from sensor $2$. Table~\ref{tab:infection_lambda} solves
+the Laplacian system~\eqref{eq:laplacian_system} for several values of
+$\lambda$.
+
+\begin{table}[H]
+    \centering
+    \caption{Laplacian-based estimates for the three-sensor chain with
+    an outlier at sensor~$2$ (true value $20$ everywhere)}
+    \label{tab:infection_lambda}
+    \begin{tabular}{rrrrrrr}
+        \toprule
+        $\lambda$ & $x_1$ & $x_2$ & $x_3$ &
+        $\abs{x_1-20}$ & $\abs{x_3-20}$ & RMSE\\
+        \midrule
+        0 (copy) & 20.20 & 25.00 & 19.80 & 0.20 & 0.20 & 2.89\\
+        0.3 & 20.94 & 23.42 & 20.64 & 0.94 & 0.64 & 2.08\\
+        0.5 & 21.13 & 23.00 & 20.87 & 1.13 & 0.87 & 1.92\\
+        1 & 21.35 & 22.50 & 21.15 & 1.35 & 1.15 & 1.77\\
+        2 & 21.50 & 22.14 & 21.36 & 1.50 & 1.36 & 1.70\\
+        5 & 21.60 & 21.88 & 21.53 & 1.60 & 1.53 & 1.67\\
+        $\to\infty$ & 21.67 & 21.67 & 21.67 & 1.67 & 1.67 & 1.67\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Reading the table row by row:
+\begin{enumerate}[nosep]
+    \item \textbf{The outlier gets better.} $x_2$ comes down from $25$
+    towards $21.67$.
+    \item \textbf{The honest sensors get worse.} Sensors $1$ and $3$
+    started only $0.2$ from the truth and end up $0.64$ to $1.67$ away,
+    about $3$ to $8$ times worse. The outlier has \emph{infected} its
+    neighbours.
+    \item \textbf{No $\lambda$ fixes it.} The RMSE never gets below
+    $5/3\approx 1.67$. The ``best'' $\lambda$ is a huge one, which just
+    flattens everything to the plain average
+    $(20.2+25+19.8)/3=21.67$, and that average is itself polluted by
+    the outlier, as in Example~\ref{ex:mean_outlier}.
+\end{enumerate}
+The third point holds for every $\lambda$, not just the ones in the
+table. The Laplacian method keeps the average of the estimates equal to
+the average of the readings, $21.67$
+(Proposition~\ref{prop:laplacian_mean}). So the error
+$\xhat-20\cdot\mathbf{1}$ is always a constant shift of $5/3$ plus a
+part that adds up to zero, and these two parts are orthogonal. This
+gives $\mathrm{RMSE}^2=(5/3)^2+(\text{something}\geq 0)$.
+
+Compare this with what a person would do: ``sensor $2$ is obviously
+broken, ignore it and use its neighbours''. That gives
+$x_2=(20.2+19.8)/2=20$, and keeping the honest readings as they are,
+the estimate $(20.2,\,20,\,19.8)$ has an RMSE of about $0.16$, ten
+times better. So the problem is not the data. The squared error simply
+cannot ignore anyone.
+
+\paragraph{Why the infection happens.}
+Recall from~\eqref{eq:laplacian_balance} that each estimate feels two
+pulls: its reading pulls it towards $y_i$, and the edges pull it
+towards its neighbours. The infection happens in three steps.
+
+\textit{Step 1: a reading's pull has no limit.} The pull of a reading
+on its estimate is the slope of its fidelity term,
+\begin{equation*}
+    -\frac{\partial}{\partial x_i}(y_i-x_i)^2=2\,(y_i-x_i).
+\end{equation*}
+It points towards $y_i$, and its strength $2\abs{x_i-y_i}$ is
+proportional to the distance between the estimate and the reading
+(Table~\ref{tab:pull_squared}). There is no upper limit: the farther
+the estimate is from the reading, the harder the reading pulls it back.
+
+\begin{table}[H]
+    \centering
+    \caption{Strength of the pull of an observation under the squared
+    error}
+    \label{tab:pull_squared}
+    \begin{tabular}{rr}
+        \toprule
+        Distance $\abs{x_i-y_i}$ & Pull $2\abs{x_i-y_i}$\\
+        \midrule
+        0.2 & 0.4\\
+        1 & 2\\
+        2.5 & 5\\
+        5 & \textbf{10}\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\textit{Step 2: try to fix the outlier and see what fights back.}
+Suppose we put sensor $2$'s estimate at the truth, $20$. Its reading
+$25$ is then $5$ away and pulls it up with strength $10$. The only
+thing that can cancel this is the edges, and they can only pull sensor
+$2$ down if it sits above its neighbours. So sensor $2$ can never come
+down all the way, and its neighbours must sit below it. At $\lambda=1$
+the pulls balance at the answer of Example~\ref{ex:chain_laplacian}
+(Table~\ref{tab:chain_balance}). For sensor $2$, $x_2-y_2=-2.50$ and
+$\lambda(L\mathbf{x})_2=+2.50$: the reading still pulls up with
+strength $2\cdot 2.5=5$, and the edges pull down just as hard.
+
+\textit{Step 3: the edges pass the pull on.} An edge pulls both of its
+ends, by the same amount in opposite directions. If it pulls sensor
+$2$ down, it pulls sensor $1$ up. So the big pull of the broken
+reading travels through the edges and lifts the honest neighbours.
+Their own readings resist, but only weakly: they are just $1.15$ and
+$1.35$ away, so they pull with $2.3$ and $2.7$, less than the
+outlier's $5$, and nothing in the squared error makes them stronger.
+
+In one sentence: the squared error gives a broken reading a pull that
+grows without limit, and the edges then spread that pull over its
+neighbours.
+
+\begin{remark}[Interpretation]
+Think of each reading as tied to its estimate with a rubber band that
+never snaps: stretch it twice as far and it pulls twice as hard. The
+edges are springs between neighbouring estimates
+(Section~\ref{subsec:laplacian_method}). A very stretched band at the
+outlier can only be balanced by stretching the springs, and the
+springs then move the neighbours.
+\end{remark}
+
+\paragraph{The infection spreads, and two outliers are worse.}
+The infection fades with distance but does not stay at the outlier.
+Table~\ref{tab:locality} shows a chain of five sensors with one outlier
+in the middle: the direct neighbours are hit hardest, and sensors two
+steps away less. A bigger $\lambda$ pushes the outlier down more but
+spreads the damage farther. On the $32$-sensor graph, every outlier
+makes a small bump around itself in the same way.
+
+Two outliers side by side are even worse.
+Table~\ref{tab:adjacent_outliers} compares a chain of four sensors with
+one outlier and with two adjacent outliers of the same sign
+($\lambda=1$). With two outliers, their estimates stay much higher
+($23.33$ instead of $22.38$). The edge between them is not stretched at
+all (both read $25$), so it pulls neither of them down. The two broken
+sensors ``vouch for each other'', and the smoothness term alone cannot
+tell that both are wrong. This is exactly scenario O3, where two
+adjacent sensors get outliers of the same sign
+(Table~\ref{tab:outlier_scenarios}).
+
+\begin{table}[H]
+    \centering
+    \caption{Laplacian-based estimates on a four-sensor chain with one
+    and with two adjacent outliers ($\lambda=1$, true value $20$
+    everywhere)}
+    \label{tab:adjacent_outliers}
+    \begin{tabular}{llr}
+        \toprule
+        Observations & Estimates & Outlier estimates\\
+        \midrule
+        $(20,\,\mathbf{25},\,20,\,20)$ &
+        $(21.19,\,\mathbf{22.38},\,20.95,\,20.48)$ & 22.38\\
+        $(20,\,\mathbf{25},\,\mathbf{25},\,20)$ &
+        $(21.67,\,\mathbf{23.33},\,\mathbf{23.33},\,21.67)$ & 23.33\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{What we would like instead.}
+The root of the problem is Step~1: a reading's pull grows without
+limit. What we want is a pull that behaves normally for small misses
+(honest noise) but stops growing once the miss is suspiciously large
+(Figure~\ref{fig:pull_capped}). Below a switch point $\delta$, the pull
+is $2\abs{x_i-y_i}$ as before; beyond it, the pull stays at $2\delta$.
+Then a broken reading can no longer drag its estimate, or its
+neighbours, arbitrarily far. The Huber penalty
+$\varphi_\delta$~\eqref{eq:huber_penalty_bv} does exactly this. The
+rest of this section builds the method on it, shows how to compute its
+answer, and shows that the computation converges.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[x=1.4cm,y=0.45cm]
+        % axes
+        \draw[->] (0,0) -- (5.3,0)
+            node[below left] {distance $\abs{x_i-y_i}$};
+        \draw[->] (0,0) -- (0,9.6) node[above] {pull};
+        % squared error: pull 2|x_i - y_i|
+        \draw[gray,dashed,thick] (0,0) -- (4.6,9.2)
+            node[above,black] {squared error};
+        % capped pull: grows like the squared error up to delta,
+        % then stays at 2*delta
+        \draw[blue!70!black,very thick] (0,0) -- (1.5,3) -- (5.1,3)
+            node[above left] {capped pull (Huber)};
+        % switch point and cap
+        \draw[dotted] (1.5,0) -- (1.5,3);
+        \draw[dotted] (0,3) -- (1.5,3);
+        \node[below] at (1.5,0) {$\delta$};
+        \node[left] at (0,3) {$2\delta$};
+        \node[below] at (0,0) {$0$};
+    \end{tikzpicture}
+    \caption{Pull of a reading on its estimate, against the distance
+    between them. Under the squared error the pull keeps growing; the
+    pull we want grows the same way up to $\delta$ and then stays at
+    $2\delta$.}
+    \label{fig:pull_capped}
+\end{figure}
+
+% ==================================================================
 \subsubsection{Mathematical Formulation}
+\label{subsubsec:huber_formulation}
+% ==================================================================
 
+\paragraph{Assumptions.}
+We keep the observation model
+$\mathbf{y}=\xtrue+\boldsymbol{\epsilon}+\mathbf{o}$ and the
+assumptions of Section~\ref{sec:mathematical_background}, and make two
+of them more concrete.
+
+\begin{assumption}[Size of noise and outliers]
+\label{assum:huber_scale}
+\leavevmode
+\begin{enumerate}[nosep]
+    \item The ordinary noise $\epsilon_i$ has a typical size $\sigma$
+    (Section~\ref{subsec:noise_outliers}).
+    \item Only a few sensors have an outlier ($\mathbf{o}$ is sparse),
+    and those outliers are large compared with $\sigma$.
+    \item So, at a good estimate, the residuals $y_i-x_i$ of honest
+    sensors are mostly within a few $\sigma$, while those of the
+    outliers are clearly larger.
+\end{enumerate}
+\end{assumption}
+
+Point 3 is what lets the method tell the two kinds of sensors apart
+just by looking at their residuals. It is only roughly true: the
+residual is measured against the smoothed estimate, not against the
+truth, so it also contains some smoothing error. We come back to this
+when choosing $\delta$ (Section~\ref{subsubsec:huber_hyperparameters}).
+
+\paragraph{The Huber penalty.}
+We use the Huber penalty in the scaling of Boyd and Vandenberghe,
+$\varphi_\delta$~\eqref{eq:huber_penalty_bv}, which is twice Huber's
+original loss $\rho_\delta$~\eqref{eq:huber_loss}~\cite{huber1964robust}.
+For a residual $r=y_i-x_i$ and a threshold $\delta>0$,
+\begin{equation*}
+    \varphi_\delta(r)=
+    \begin{cases}
+        r^2, & \abs{r}\leq\delta
+        \quad\text{(small miss: treat it as normal noise)},\\
+        \delta\,(2\abs{r}-\delta), & \abs{r}>\delta
+        \quad\text{(big miss: suspicious, grow only in a straight line)}.
+    \end{cases}
+\end{equation*}
+In words: near zero it is exactly the squared error; past $\delta$ it
+switches to a straight line.
+
+Why the odd-looking $\delta(2\abs{r}-\delta)$? It is chosen so that the
+two pieces join without a jump or a corner at $\abs{r}=\delta$:
+\begin{itemize}[nosep]
+    \item \textbf{same height:} the line gives $\delta(2\delta-\delta)
+    =\delta^2$, and the square gives $\delta^2$;
+    \item \textbf{same slope:} the line has slope $2\delta$, and $r^2$
+    has slope $2\delta$ at $r=\delta$.
+\end{itemize}
+So the curve is a parabola that turns smoothly into the straight line
+that continues it.
+
+Table~\ref{tab:huber_values} gives some numbers for $\delta=1$, and
+Figure~\ref{fig:huber_penalty} shows the shapes. A miss of $10$, like
+the broken thermometer of Example~\ref{ex:mean_outlier}, costs $100$
+under the squared error but only $19$ under Huber. That still says
+``this is bad'', but no longer ``this decides everything''.
+
+\begin{table}[H]
+    \centering
+    \caption{Squared error and Huber penalty for $\delta=1$}
+    \label{tab:huber_values}
+    \begin{tabular}{rrrr}
+        \toprule
+        Residual $r$ & $r^2$ & $\varphi_1(r)$ &
+        $\varphi_1(r)/r^2$\\
+        \midrule
+        0 & 0 & 0 & --\\
+        0.5 & 0.25 & 0.25 & 1\\
+        1 & 1 & 1 & 1\\
+        2 & 4 & 3 & 0.75\\
+        3 & 9 & 5 & 0.56\\
+        5 & 25 & 9 & 0.36\\
+        10 & 100 & 19 & 0.19\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[x=1.1cm,y=0.42cm]
+        % axes
+        \draw[->] (-4.3,0) -- (4.5,0) node[below left] {residual $r$};
+        \draw[->] (0,0) -- (0,10.2);
+        % squared error, clipped at 9.6
+        \draw[gray,dashed,thick,domain=-3.1:3.1,samples=60]
+            plot (\x,{\x*\x});
+        \node[gray!60!black] at (2.35,9.6) {$r^2$};
+        % Huber penalty with delta = 1
+        \draw[blue!70!black,very thick,domain=-1:1,samples=40]
+            plot (\x,{\x*\x});
+        \draw[blue!70!black,very thick] (1,1) -- (4.2,7.4);
+        \draw[blue!70!black,very thick] (-1,1) -- (-4.2,7.4);
+        \node[blue!70!black,right] at (3.2,4.6) {$\varphi_\delta(r)$};
+        % threshold
+        \draw[dotted] (1,0) -- (1,1);
+        \draw[dotted] (-1,0) -- (-1,1);
+        \node[below] at (1,0) {$\delta$};
+        \node[below] at (-1,0) {$-\delta$};
+        \node[below] at (0,0) {$0$};
+    \end{tikzpicture}
+    \caption{Squared error $r^2$ (dashed) and Huber penalty
+    $\varphi_\delta$ (solid). They are the same for
+    $\abs{r}\leq\delta$; beyond that, Huber continues as a straight
+    line.}
+    \label{fig:huber_penalty}
+\end{figure}
+
+\paragraph{Objective function.}
+The Huber-based method looks for the $\mathbf{x}$ that minimizes
+\begin{equation}
+    J_\delta(\mathbf{x})
+    =\sum_{i=0}^{n-1}\varphi_\delta(y_i-x_i)
+    +\lambda\,\mathbf{x}^{\top}L\mathbf{x},
+    \qquad \lambda\geq 0,\ \delta>0,
+    \label{eq:huber_objective}
+\end{equation}
+which is~\eqref{eq:huber_objective_bv}. Replacing the squared error by
+something that grows more slowly for big misses is Huber's idea of
+M-estimation~\cite{huber1964robust}, and Boyd and Vandenberghe use this
+same penalty to fit data with outliers~\cite[Sec.~6.1.2]{boyd2004convex}.
+
+\paragraph{A note on the factor $\frac{1}{2}$.}
+The Laplacian objective~\eqref{eq:laplacian_objective} has a
+$\frac{1}{2}$ on both terms,
+$J(\mathbf{x})=\frac{1}{2}\sum_i(y_i-x_i)^2
++\frac{\lambda}{2}\mathbf{x}^{\top}L\mathbf{x}$, while $J_\delta$ has
+no $\frac{1}{2}$ at all. The two fit together as follows.
+\begin{itemize}[nosep]
+    \item \textbf{Same answer, same $\lambda$.} When $\delta$ is larger
+    than every residual, $\varphi_\delta(r)=r^2$ and
+    $J_\delta(\mathbf{x})=\sum_i(y_i-x_i)^2+\lambda\,\mathbf{x}^{\top}L\mathbf{x}
+    =2J(\mathbf{x})$. Multiplying an objective by $2$ does not move its
+    lowest point, so both give $(I+\lambda L)\mathbf{x}=\mathbf{y}$
+    with the \emph{same} $\lambda$. The two methods can therefore be
+    compared value by value, and the Huber method with a huge $\delta$
+    is exactly the Laplacian method.
+    \item \textbf{Why we drop the $\frac{1}{2}$.} Without it, the Huber
+    penalty inside $\delta$ is the plain squared error $r^2$, its slope
+    is $2r$, and the trust weights below come out simply as $1$ or
+    $\delta/\abs{r}$. It is also the form used by Boyd and
+    Vandenberghe, and the one our code computes, so the objective
+    values in this section are the values the code prints.
+    \item \textbf{The one thing to avoid} is mixing: Huber's original
+    $\rho_\delta$ (which has the $\frac{1}{2}$) together with a
+    smoothness term $\lambda\,\mathbf{x}^{\top}L\mathbf{x}$ (without
+    it) would give $(I+2\lambda L)\mathbf{x}=\mathbf{y}$ for large
+    $\delta$, so every $\lambda$ would count twice as much.
+\end{itemize}
+The formal statement is
+Proposition~\ref{prop:huber_scaling_equivalence} in
+Section~\ref{sec:mathematical_background}.
+
+\paragraph{The pull is capped.}
+As before, the pull of a reading is the slope of its loss. We write
+the slope of the Huber penalty as
+\begin{equation}
+    \psi_\delta(r)=\varphi_\delta'(r)=
+    \begin{cases}
+        2r, & \abs{r}\leq\delta,\\
+        2\delta\operatorname{sign}(r), & \abs{r}>\delta,
+    \end{cases}
+    \label{eq:huber_psi}
+\end{equation}
+where $\operatorname{sign}(r)=\pm1$ only gives the direction (and
+$\psi_\delta=2\rho_\delta'$). Inside $\delta$ the pull is the same as
+for the squared error. Past $\delta$, it stops growing: a reading $10$
+away pulls no harder than one $1$ away (Table~\ref{tab:huber_pull} and
+Figure~\ref{fig:pull_capped}). This is exactly the capped pull we
+asked for. In robust statistics this is called \emph{bounded
+influence}~\cite{huber1964robust,huber2009robust}.
+
+\begin{table}[H]
+    \centering
+    \caption{Pull of an observation under the squared error and under
+    the Huber penalty ($\delta=1$)}
+    \label{tab:huber_pull}
+    \begin{tabular}{rrr}
+        \toprule
+        Residual $r$ & Squared error, $2r$ & Huber, $\psi_1(r)$\\
+        \midrule
+        0.5 & 1 & 1\\
+        1 & 2 & 2\\
+        2 & 4 & \textbf{2}\\
+        5 & 10 & \textbf{2}\\
+        10 & 20 & \textbf{2}\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{remark}[Interpretation]
+With the rubber bands from the start of this section: under Huber, the
+band stretches normally up to $\delta$. After that it \emph{slips}: it
+keeps pulling, but only with a fixed, limited force. A broken sensor
+can still ``complain'', but it can no longer drag the whole graph.
+\end{remark}
+
+\paragraph{The same idea as a trust weight.}
+Divide the Huber pull by the squared-error pull for the same residual.
+The ratio is a number between $0$ and $1$, which we call the
+\emph{trust weight}:
+\begin{equation}
+    \omega(r)=\frac{\psi_\delta(r)}{2r}=
+    \begin{cases}
+        1, & \abs{r}\leq\delta,\\
+        \delta/\abs{r}, & \abs{r}>\delta,
+    \end{cases}
+    \label{eq:huber_weight}
+\end{equation}
+with $\omega(0)=1$. The farther a reading is from its estimate, the
+less it counts (Table~\ref{tab:huber_weight}). Put the other way round,
+the Huber pull is the normal pull times the weight,
+$\psi_\delta(r)=\omega(r)\cdot 2r$. In the weighted-average
+form~\eqref{eq:laplacian_average} of the Laplacian method, every
+reading gets weight $1$; Huber turns that $1$ into $\omega$. This is
+what the algorithm in Section~\ref{subsubsec:huber_irls} uses. We write
+$\omega_i$ for the weight of sensor $i$ and
+$\Omega=\operatorname{diag}(\omega_0,\dots,\omega_{n-1})$ for all of
+them together; the letters $w_{ij}$ and $W$ stay reserved for the edge
+weights.
+
+\begin{table}[H]
+    \centering
+    \caption{Trust weight $\omega(r)$ for $\delta=1$}
+    \label{tab:huber_weight}
+    \begin{tabular}{rrrrrrr}
+        \toprule
+        Residual $\abs{r}$ & 0.5 & 1 & 2 & 4 & 5 & 10\\
+        \midrule
+        $\omega(r)$ & 1 & 1 & 0.5 & 0.25 & 0.2 & 0.1\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{example}[Three-sensor chain with the Huber penalty]
+\label{ex:chain_huber}
+Back to the chain of Table~\ref{tab:infection_lambda}, now with Huber,
+$\lambda=1$ and $\delta=1$. The answer (computed with the algorithm of
+Section~\ref{subsubsec:huber_irls}) is
+\begin{equation*}
+    \xhat=(20.60,\;21.00,\;20.40)^{\top},
+\end{equation*}
+with residuals $(-0.4,\,4,\,-0.6)$ and $J_\delta=8.04$. The honest
+sensors are inside $\delta$ and keep weight $1$. The outlier is $4$
+away, so its weight is $1/4=0.25$, and its pull is capped at
+$2\delta=2$ instead of $8$. It therefore lifts its neighbours much
+less: they end up $0.6$ and $0.4$ from the truth, instead of $1.35$
+and $1.15$ with the Laplacian method, and the RMSE drops from $1.77$ to
+$0.71$. (Illustrative example, our computation.)
+\end{example}
+
+\paragraph{What $\delta$ means, and what happens at the extremes.}
+$\delta$ answers one question: \emph{how big a miss do we still
+believe is honest noise?} It is measured in the same units as the
+readings. Table~\ref{tab:delta_extremes} shows what happens for very
+large, moderate and very small $\delta$.
+
+\begin{table}[H]
+    \centering
+    \caption{Behaviour of the Huber-based method for different values
+    of $\delta$}
+    \label{tab:delta_extremes}
+    \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.4cm}
+        >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+        \toprule
+        $\delta$ & Behaviour & Consequence\\
+        \midrule
+        Very large (above every residual) &
+        Every residual is inside the parabola, so all weights are $1$. &
+        Exactly the Laplacian-based method; no outlier protection.\\
+        Moderate (about the noise size) &
+        Honest noise is treated as a square, outliers are capped. &
+        The sweet spot.\\
+        Very small (far below the noise size) &
+        Almost every residual is ``suspicious'', so
+        $\varphi_\delta(r)\approx 2\delta\abs{r}$. &
+        Acts like the absolute error: robust, but wastes information
+        from honest sensors.\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+About the first row: if every residual of the Laplacian answer is
+within $\delta$, then the Laplacian answer already satisfies the Huber
+zero-slope conditions, so it is also the Huber answer. On the chain at
+$\lambda=1$ the largest Laplacian residual is $2.5$
+(Table~\ref{tab:chain_balance}), so any $\delta\geq 2.5$ gives back the
+Laplacian estimate $(21.35,\,22.5,\,21.15)$. This is why the very large
+$\delta$ in our tuning grid reproduces the Laplacian method with the
+same $\lambda$ (Section~\ref{sec:mathematical_background}).
+
+About the last row, there is a hidden side effect in our scaling. When
+almost every residual is past $\delta$,
+\begin{equation*}
+    J_\delta(\mathbf{x})\approx
+    2\delta\left[\,\sum_i\abs{y_i-x_i}
+    +\frac{\lambda}{2\delta}\,\mathbf{x}^{\top}L\mathbf{x}\right]
+    +\text{const}.
+\end{equation*}
+The fit term shrinks with $\delta$, but the smoothness term does not.
+So a small $\delta$ quietly acts like a larger $\lambda$, namely
+$\lambda/(2\delta)$, and gives smoother estimates. This is why
+$\lambda$ and $\delta$ have to be tuned together
+(Section~\ref{subsubsec:huber_hyperparameters}).
+
+\paragraph{Two facts about the objective.}
+\textbf{1. It is convex}, that is, bowl-shaped with no dents. The
+parabola and the straight lines of $\varphi_\delta$ are each convex and
+meet smoothly~\cite[Sec.~6.1.2]{boyd2004convex}, and the smoothness
+term is convex because $L$ is positive semidefinite. A sum of convex
+pieces is convex. This gives the following guarantees.
+
+\begin{proposition}[The objective has one lowest point]
+\label{prop:huber_existence}
+Let $\lambda\geq 0$ and $\delta>0$.
+\begin{enumerate}[nosep]
+    \item $J_\delta$ is convex and smooth (its slope has no jumps).
+    \item $J_\delta$ has a lowest point, and any point where all
+    slopes are zero is a lowest point.
+    \item If $\lambda>0$, the graph is connected, and at that lowest
+    point at least one residual is strictly inside $\delta$, then the
+    lowest point is unique.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) was explained above~\cite[Ch.~3]{boyd2004convex}.
+(2) Far away from the data, $J_\delta$ grows at least like
+$2\delta\norm{\mathbf{y}-\mathbf{x}}_1$, because
+$\varphi_\delta(r)\geq 2\delta\abs{r}-\delta^2$, so it cannot keep
+decreasing forever and must reach a lowest point. For a smooth convex
+function, zero slope means lowest point~\cite[Sec.~4.2.3]{boyd2004convex}.
+(3) If there were two lowest points, the whole segment between them
+would be at the same lowest level. Along that segment every term would
+have to be a straight line. For the smoothness term this only happens
+if the two points differ by the same constant $c$ at every sensor
+(connected graph). But the sensor whose residual is inside $\delta$
+contributes a parabola $(y_i-\widehat{x}_i-tc)^2$, which is a straight
+line only if $c=0$. So the two points are the same.
+\end{proof}
+
+The condition in point 3 is the normal situation: with $\delta$ about
+the noise size, most honest residuals are inside $\delta$. It only
+rules out the odd case where every single residual is past $\delta$.
+In practice, the important message is: \emph{there are no false
+bottoms}. Any lowest point we find is the lowest point.
+
+\textbf{2. But it is no longer a pure quadratic.} The slope switches
+formula at $\abs{r}=\delta$, and we do not know in advance which
+sensors are past $\delta$. So the zero-slope equations are not linear
+any more, and there is no one-line formula like
+$(I+\lambda L)\mathbf{x}=\mathbf{y}$. The next subsection shows how to
+find the answer anyway, by solving a sequence of linear systems.
+
+% ==================================================================
 \subsubsection{Iteratively Reweighted Least Squares}
+\label{subsubsec:huber_irls}
+% ==================================================================
 
+\paragraph{Why there is no one-line formula.}
+For the Laplacian-based method, setting every partial derivative to
+zero gave linear equations, which were solved in one step,
+$(I+\lambda L)\mathbf{x}=\mathbf{y}$. Doing the same for $J_\delta$,
+with residual $r_i=y_i-x_i$, gives one condition per vertex:
+\begin{equation}
+    \underbrace{\tfrac{1}{2}\,\psi_\delta(y_i-x_i)}_{\text{pull of the observation}}
+    =\underbrace{\lambda(L\mathbf{x})_i}_{\text{pull of the edges}}
+    \qquad\text{for every vertex } i .
+    \label{eq:huber_stationarity}
+\end{equation}
+This is the same balance of two pulls as
+in~\eqref{eq:laplacian_balance}. The difficulty is that
+$\psi_\delta$~\eqref{eq:huber_psi} has two formulas, and which one
+applies at vertex $i$ depends on whether $\abs{y_i-x_i}$ is larger
+than $\delta$. That, in turn, depends on the answer $\mathbf{x}$ that
+we are looking for. To know which sensors are suspicious, we need the
+answer; to compute the answer, we need to know which sensors are
+suspicious. If we knew which sensors lie beyond $\delta$, the
+equations would be linear again and could be solved in one step.
+Since we do not know this in advance, the method guesses, solves,
+checks the guess and repeats. This is the whole idea of iteratively
+reweighted least squares (IRLS).
+
+\paragraph{Capped pull = weight $\times$ normal pull.}
+Section~\ref{subsubsec:huber_formulation} showed that the Huber pull
+is the squared-error pull multiplied by the trust weight,
+$\psi_\delta(r)=\omega(r)\cdot 2r$. (Check: for $\abs{r}>\delta$,
+$(\delta/\abs{r})\cdot 2r=2\delta\operatorname{sign}(r)$.) Putting
+this into~\eqref{eq:huber_stationarity} and using
+$-r_i=x_i-y_i$ gives
+\begin{equation}
+    \omega_i\,(x_i-y_i)+\lambda(L\mathbf{x})_i=0
+    \qquad\text{for every vertex } i,
+    \label{eq:huber_balance}
+\end{equation}
+where $\omega_i=\omega(y_i-x_i)$. This is exactly the Laplacian
+condition~\eqref{eq:laplacian_balance}, except that the ``$1$'' in
+front of $x_i-y_i$ has become $\omega_i$. Nothing has been
+approximated: \eqref{eq:huber_balance} is the same condition
+as~\eqref{eq:huber_stationarity}, written differently.
+
+\paragraph{Pretend the weights are fixed.}
+If $\omega_0,\dots,\omega_{n-1}$ were just fixed numbers,
+\eqref{eq:huber_balance} would be linear, and the rows could be stacked
+exactly as in Section~\ref{subsubsec:laplacian_derivation}. Placing the
+weights on the diagonal of
+$\Omega=\operatorname{diag}(\omega_0,\dots,\omega_{n-1})$ gives
+$\Omega(\mathbf{x}-\mathbf{y})+\lambda L\mathbf{x}=\mathbf{0}$, that is,
+\begin{equation}
+    (\Omega+\lambda L)\,\mathbf{x}=\Omega\,\mathbf{y}.
+    \label{eq:weighted_laplacian}
+\end{equation}
+We call this the \emph{weighted Laplacian solve}.
+\begin{itemize}[nosep]
+    \item If all weights are $1$, then $\Omega=I$ and we get back the
+    Laplacian system~\eqref{eq:laplacian_system}.
+    \item Row by row, as in~\eqref{eq:laplacian_average},
+    \begin{equation}
+        x_i=\frac{\omega_i\,y_i+\lambda\sum_j w_{ij}\,x_j}
+                 {\omega_i+\lambda\sum_j w_{ij}} .
+        \label{eq:huber_average}
+    \end{equation}
+    Each estimate is still a weighted average of its own observation
+    and its neighbours, but the observation now has weight $\omega_i$
+    instead of $1$. A suspicious sensor (small $\omega_i$) mostly
+    copies its neighbours.
+    \item \textbf{The solve always works.} Every weight lies between
+    $0$ and $1$ and is never $0$, so for $\mathbf{x}\neq\mathbf{0}$,
+    $\mathbf{x}^{\top}(\Omega+\lambda L)\mathbf{x}
+    =\sum_i\omega_i x_i^2+\lambda\,\mathbf{x}^{\top}L\mathbf{x}>0$.
+    The matrix $\Omega+\lambda L$ is therefore positive definite, for
+    the same reason as $I+\lambda L$
+    (Section~\ref{subsubsec:laplacian_properties}), and the system has
+    exactly one solution.
+\end{itemize}
+
+\paragraph{The IRLS loop.}
+We cannot solve the Huber conditions in one step, because the weights
+depend on the answer. But two things are easy:
+\begin{itemize}[nosep]
+    \item if we have a guess for $\mathbf{x}$, we can compute every
+    weight from it, with~\eqref{eq:huber_weight};
+    \item if the weights are fixed, we can solve for $\mathbf{x}$, with
+    the weighted Laplacian solve~\eqref{eq:weighted_laplacian}.
+\end{itemize}
+So we simply go round in a circle (Figure~\ref{fig:irls_cycle}): guess,
+compute the weights, solve, and use the result as the next guess.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        box/.style={draw, rounded corners, align=center,
+                    minimum width=4.2cm, minimum height=1.1cm},
+        arr/.style={-{Stealth[length=2.5mm]}, thick}]
+        \node[box] (x) at (0,0) {current estimate $\mathbf{x}$\\
+            (start: $\mathbf{x}=\mathbf{y}$)};
+        \node[box] (r) at (6.4,0) {residuals\\ $r_i=y_i-x_i$};
+        \node[box] (w) at (6.4,-3.2) {trust weights\\
+            $\omega_i=1$ if $\abs{r_i}\leq\delta$, else $\delta/\abs{r_i}$};
+        \node[box] (s) at (0,-3.2) {weighted Laplacian solve\\
+            $(\Omega+\lambda L)\,\mathbf{x}_{\text{new}}=\Omega\,\mathbf{y}$};
+        \draw[arr] (x) -- (r);
+        \draw[arr] (r) -- (w);
+        \draw[arr] (w) -- (s);
+        \draw[arr] (s) -- node[left=2pt, align=right] {new estimate\\
+            = next guess} (x);
+    \end{tikzpicture}
+    \caption{One round of IRLS. The loop stops when the estimate no
+    longer changes.}
+    \label{fig:irls_cycle}
+\end{figure}
+
+In formulas, one round takes the current estimate $\mathbf{x}$, computes
+the weights
+\begin{equation}
+    \omega_i=\omega(y_i-x_i)\qquad\text{for every sensor } i,
+    \label{eq:irls_weights}
+\end{equation}
+and then finds the new estimate by solving
+\begin{equation}
+    (\Omega+\lambda L)\,\mathbf{x}_{\text{new}}=\Omega\,\mathbf{y}.
+    \label{eq:irls_solve}
+\end{equation}
+We write $\mathbf{x}^{(\ell)}$ for the estimate after round $\ell$, so
+$\mathbf{x}^{(0)}=\mathbf{y}$ is the start. The name says what the loop
+does: each round solves a weighted \emph{least squares} problem, the
+weights are \emph{reweighted} from the new residuals, and this is done
+\emph{iteratively}. IRLS is the standard way of computing Huber-type
+robust estimates~\cite{holland1977robust},~\cite[Sec.~2.1]{fox2018robust};
+our version only adds the graph term $\lambda L$ to each solve. The
+step-by-step algorithm, with its stopping rule, is in
+Section~\ref{subsubsec:huber_algorithm}.
+
+Two things are worth noting.
+\begin{itemize}[nosep]
+    \item \textbf{Round 1 is the Laplacian method.} At the start
+    $\mathbf{x}=\mathbf{y}$, so all residuals are $0$, all weights are
+    $1$, and the first solve is $(I+\lambda L)\mathbf{x}=\mathbf{y}$.
+    The later rounds correct this infected estimate.
+    \item \textbf{When the estimate stops changing, it is the answer.}
+    If $\mathbf{x}_{\text{new}}=\mathbf{x}$, then the solve says
+    exactly~\eqref{eq:huber_balance}, the true Huber condition. Because
+    $J_\delta$ is convex (Proposition~\ref{prop:huber_existence}), this
+    is the best possible answer, not just some answer.
+\end{itemize}
+Why the loop really gets there, and why $J_\delta$ never goes up along
+the way, is shown in Section~\ref{subsubsec:huber_convergence}.
+
+\paragraph{Watching it run.}
+Table~\ref{tab:irls_trace} runs the loop on the chain of
+Table~\ref{tab:infection_lambda} with $\lambda=1$ and $\delta=1$
+(illustrative example, our computation). Each row shows the weights
+used in that round, the new estimate, the objective $J_\delta$, the
+biggest change from the previous estimate, and the RMSE against the
+true value $20$. Below the table, the first rounds are worked out by
+hand, so every number can be checked.
+
+\begin{table}[H]
+    \centering
+    \caption{IRLS on the three-sensor chain ($\lambda=1$, $\delta=1$)}
+    \label{tab:irls_trace}
+    \begin{tabular}{rllrrr}
+        \toprule
+        $\ell$ & Weights used & Estimate $\mathbf{x}^{(\ell)}$ &
+        $J_\delta$ & Change & RMSE\\
+        \midrule
+        0 & -- (start at $\mathbf{y}$) & $(20.20,\,25.00,\,19.80)$ &
+            50.080 & -- & 2.89\\
+        1 & $(1,\,1,\,1)$ & $(21.35,\,22.50,\,21.15)$ &
+            10.145 & 2.50 & 1.77\\
+        2 & $(0.87,\,\mathbf{0.40},\,0.74)$ & $(20.93,\,21.56,\,20.81)$ &
+            8.387 & 0.94 & 1.14\\
+        3 & $(1,\,\mathbf{0.29},\,0.99)$ & $(20.66,\,21.13,\,20.47)$ &
+            8.056 & 0.43 & 0.80\\
+        4 & $(1,\,\mathbf{0.258},\,1)$ & $(20.61,\,21.03,\,20.41)$ &
+            8.041 & 0.10 & 0.73\\
+        5 & $(1,\,\mathbf{0.252},\,1)$ & $(20.603,\,21.005,\,20.403)$ &
+            8.040 & 0.021 & 0.72\\
+        8 & $(1,\,\mathbf{0.250},\,1)$ & $(20.600,\,21.000,\,20.400)$ &
+            8.040 & $1.7\times10^{-4}$ & 0.71\\
+        12 & $(1,\,\mathbf{0.250},\,1)$ & $(20.600,\,21.000,\,20.400)$ &
+            8.040 & $2.7\times10^{-7}$ & 0.71\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\textit{Round 0 (the start).} The estimate is the readings themselves,
+$\mathbf{x}^{(0)}=\mathbf{y}=(20.2,\,25,\,19.8)$. All residuals are $0$,
+so the fidelity part of $J_\delta$ is $0$, and only the smoothness part
+counts:
+$J_\delta=(20.2-25)^2+(25-19.8)^2=23.04+27.04=50.08$. The RMSE is the
+$2.89$ of copying the readings.
+
+\textit{Round 1.} The residuals of round 0 are all $0$, which is inside
+$\delta$, so every weight is $1$ and $\Omega=I$. The solve is therefore
+the plain Laplacian system $(I+L)\mathbf{x}=\mathbf{y}$, which we already
+solved by hand in Example~\ref{ex:chain_laplacian}:
+$\mathbf{x}^{(1)}=(21.35,\,22.5,\,21.15)$. The other columns follow:
+\begin{itemize}[nosep]
+    \item \emph{Change:} the biggest move is at sensor $2$,
+    $\abs{22.5-25}=2.5$.
+    \item \emph{Objective:} the residuals are $(-1.15,\,2.5,\,-1.35)$.
+    All three are larger than $\delta=1$, so each uses the straight
+    branch $\delta(2\abs{r}-\delta)=2\abs{r}-1$, giving
+    $1.3+4+1.7=7.0$. The smoothness part is
+    $(21.35-22.5)^2+(22.5-21.15)^2=1.3225+1.8225=3.145$. Together,
+    $J_\delta=10.145$.
+    \item \emph{RMSE:} $\sqrt{(1.35^2+2.5^2+1.15^2)/3}
+    =\sqrt{3.132}\approx 1.77$, the infected Laplacian answer of
+    Table~\ref{tab:infection_lambda}.
+\end{itemize}
+
+\textit{Round 2: the outlier is caught.} Now the weights come from the
+round-1 residuals $(-1.15,\,2.5,\,-1.35)$. All three are past $\delta=1$,
+so each weight is $\delta/\abs{r}=1/\abs{r}$:
+\begin{equation*}
+    \boldsymbol{\omega}=\left(\tfrac{1}{1.15},\;\tfrac{1}{2.5},\;
+    \tfrac{1}{1.35}\right)\approx(0.870,\;0.400,\;0.741).
+\end{equation*}
+The outlier gets the smallest weight. The honest sensors are also
+slightly down-weighted, because round 1 had pushed them more than
+$\delta$ away from their readings; this fixes itself in the next round.
+With these weights, $\Omega+L$ has $\omega_i+d_i$ on the diagonal and
+$-1$ for each edge, and $\Omega\mathbf{y}$ multiplies each reading by its
+weight:
+\begin{equation*}
+    \begin{bmatrix}
+        1.870 & -1 & 0\\
+        -1 & 2.400 & -1\\
+        0 & -1 & 1.741
+    \end{bmatrix}
+    \mathbf{x}^{(2)}
+    =
+    \begin{bmatrix}
+        0.870\cdot 20.2\\
+        0.400\cdot 25\\
+        0.741\cdot 19.8
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+        17.57\\ 10.00\\ 14.67
+    \end{bmatrix}.
+\end{equation*}
+This is solved exactly like Example~\ref{ex:chain_laplacian}. The first
+and last rows give $x_1=(17.57+x_2)/1.870$ and $x_3=(14.67+x_2)/1.741$.
+Putting them into the middle row,
+$-x_1+2.4\,x_2-x_3=10$, gives
+\begin{equation*}
+    \Bigl(2.4-\tfrac{1}{1.870}-\tfrac{1}{1.741}\Bigr)\,x_2
+    =10+\tfrac{17.57}{1.870}+\tfrac{14.67}{1.741},
+    \qquad\text{that is}\qquad
+    1.291\,x_2=27.82,
+\end{equation*}
+so $x_2\approx 21.56$, and then $x_1\approx 20.93$ and
+$x_3\approx 20.81$. The outlier's estimate drops from $22.5$ to $21.56$,
+and the honest sensors move back towards $20$. The change is
+$\abs{21.56-22.5}=0.94$; the objective, computed as in round 1, is
+$8.387$; and the RMSE is $1.14$.
+
+\textit{Round 3 and after.} Every later round repeats the same three
+steps. The round-2 residuals are $(-0.73,\,3.44,\,-1.01)$: sensor $1$ is
+now inside $\delta$ (weight $1$), sensor $3$ is just outside (weight
+$1/1.01=0.99$), and the outlier gets $1/3.44=0.29$. These are the weights
+in row 3 of the table. Solving again gives $\mathbf{x}^{(3)}$, and so on.
+
+What to notice in the table:
+\begin{enumerate}[nosep]
+    \item \textbf{The weights settle} at $(1,\,0.25,\,1)$: only the
+    broken sensor is distrusted.
+    \item \textbf{The objective never goes up}:
+    $50.080\to10.145\to8.387\to8.056\to8.041\to8.040$
+    (proved in Section~\ref{subsubsec:huber_convergence}).
+    \item \textbf{The change shrinks by about $5\times$ per round},
+    and falls below $10^{-6}$ after $12$ rounds.
+    \item \textbf{Result:} $\xhat=(20.6,\,21.0,\,20.4)$, as in
+    Example~\ref{ex:chain_huber}, with RMSE $0.71$ instead of $1.77$.
+\end{enumerate}
+
+Finally, Table~\ref{tab:huber_balance} checks that the final answer
+satisfies~\eqref{eq:huber_balance} at every sensor. Sensor 2's
+reading is $4$ away from its estimate, but it pulls with only
+$0.25\cdot 4=1$, which is $2$ in the units of $\psi_\delta$: exactly
+the cap $2\delta$. In the average form~\eqref{eq:huber_average}, its
+estimate is $x_2=(0.25\cdot 25+20.6+20.4)/(0.25+2)=21$, so it is
+decided mostly by its neighbours.
+
+\begin{table}[H]
+    \centering
+    \caption{Balance check~\eqref{eq:huber_balance} at the Huber answer
+    of the three-sensor chain ($\lambda=1$, $\delta=1$)}
+    \label{tab:huber_balance}
+    \begin{tabular}{crrrr}
+        \toprule
+        Sensor & $\omega_i$ & $\omega_i(x_i-y_i)$ &
+        $(L\mathbf{x})_i$ & Sum\\
+        \midrule
+        1 & 1 & $1\cdot(+0.4)=+0.4$ & $20.6-21=-0.4$ & 0\\
+        2 & 0.25 & $0.25\cdot(-4)=-1$ & $(21-20.6)+(21-20.4)=+1$ & 0\\
+        3 & 1 & $1\cdot(+0.6)=+0.6$ & $20.4-21=-0.6$ & 0\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% ==================================================================
 \subsubsection{Algorithm and Implementation}
+\label{subsubsec:huber_algorithm}
+% ==================================================================
 
+% ==================================================================
 \subsubsection{Hyperparameter Configuration}
+\label{subsubsec:huber_hyperparameters}
+% ==================================================================
 
+% ==================================================================
 \subsubsection{Convergence Analysis}
+\label{subsubsec:huber_convergence}
+% ==================================================================
 
+% ==================================================================
 \subsubsection{Advantages and Limitations}
+\label{subsubsec:huber_limitations}
+% ==================================================================
