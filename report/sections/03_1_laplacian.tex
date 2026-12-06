@@ -1,13 +1,660 @@
 \subsection{Laplacian-Based Signal Recovery}
+\label{subsec:laplacian_method}
 
+% ------------------------------------------------------------------
+% Draft written by P3 as the foundation of the Huber-based method
+% (Section~\ref{subsec:huber_method}). P2 owns this section and may
+% keep, rewrite or extend any part. Places that need P2's own
+% implementation, tuning and results are marked with \todo{...}.
+% ------------------------------------------------------------------
+
+This section presents the Laplacian (Tikhonov) method, the
+simplest graph-based recovery method of the project. It also
+serves as the foundation of the Huber-based method of
+Section~\ref{subsec:huber_method}, which reuses its linear system
+with one modification. The definitions of the weighted graph, the
+Laplacian $L=D-W$ and the smoothness energy are those of
+Section~\ref{sec:mathematical_background} and are not repeated
+here. Instead, this section derives the method node by node and
+illustrates each step on small examples, so that the structure of
+the linear system, and later its weakness, can be seen directly.
+
+% ==================================================================
 \subsubsection{Mathematical Formulation}
+\label{subsubsec:laplacian_formulation}
+% ==================================================================
 
+\paragraph{Fidelity alone is not enough.}
+Let $x_i$ denote the estimate of the true value at vertex $i$ and
+$y_i$ its observation. If the estimate were chosen only to stay
+close to the observations, by minimizing
+$\sum_i (y_i-x_i)^2$, the minimizer would be $x_i=y_i$ for every
+vertex: the observations would be copied together with all their
+noise. The additional information available is the graph, which
+states which sensors are neighbours and how strongly they are
+linked. Following the graph smoothness assumption of
+Section~\ref{sec:mathematical_background}, the value at a vertex is
+expected to be close to the values at its strongly connected
+neighbours, so an observation that differs strongly from all of its
+neighbours deserves less trust.
+
+\paragraph{Smoothness term.}
+Disagreement between neighbours is measured by
+\begin{equation*}
+    \sum_{(i,j)\in E} w_{ij}\,(x_i-x_j)^2
+    = \mathbf{x}^{\top}L\mathbf{x},
+\end{equation*}
+which is the graph smoothness energy~\eqref{eq:graph_smoothness}.
+The penalty of an edge is zero when its two estimates agree and
+grows with their difference, more quickly when the link is strong
+(large $w_{ij}$). This quantity is known as the graph Laplacian
+quadratic form, and a small value indicates a signal that is smooth
+on the graph~\cite[Sec.~II-E, Eq.~(6)]{shuman2013emerging}.
+
+\paragraph{Objective.}
+The Laplacian method combines both terms:
+\begin{equation}
+    J_{L}(\mathbf{x})
+    =
+    \underbrace{\sum_{i=0}^{n-1}(y_i-x_i)^2}_{\text{fidelity}}
+    +
+    \lambda\,
+    \underbrace{\mathbf{x}^{\top}L\mathbf{x}}_{\text{smoothness}},
+    \qquad \lambda\geq 0.
+    \label{eq:laplacian_objective}
+\end{equation}
+The fidelity term keeps the estimate close to the observations, and
+the smoothness term asks neighbouring estimates to agree. This is
+Laplacian (Tikhonov) regularization of a graph
+signal~\cite[Sec.~III-A1, Example~2, Eq.~(18)]{shuman2013emerging},
+where the regularization parameter is written $\gamma$ instead of
+$\lambda$. The objective~\eqref{eq:laplacian_objective} is exactly
+twice the quadratic objective of
+Section~\ref{sec:mathematical_background}, so it has the same
+minimizer~\eqref{eq:laplacian_solution} for the same $\lambda$. It
+is written without the factor $\frac{1}{2}$ so that it coincides
+with the Huber objective~\eqref{eq:huber_objective_bv} when $\delta$
+is large (Section~\ref{sec:mathematical_background}, scaling of the
+Huber-based method).
+
+\paragraph{Role of $\lambda$.}
+The parameter $\lambda$ sets how much the smoothness term counts
+relative to the fidelity term:
+\begin{itemize}[nosep]
+    \item $\lambda=0$: the graph is ignored and the observations are
+    copied, $\xhat=\mathbf{y}$;
+    \item small $\lambda$: the observations are smoothed slightly;
+    \item large $\lambda$: agreement between neighbours dominates,
+    and the estimate is flattened towards a common value, in line
+    with the null space of $L$ described in
+    Section~\ref{sec:mathematical_background}.
+\end{itemize}
+
+\paragraph{Why a squared fidelity term.}
+Squaring the residual $r_i=y_i-x_i$ is the most common choice, for
+four reasons.
+\begin{enumerate}[nosep]
+    \item \textbf{Large deviations cost much more than small ones.}
+    A miss of $1$ costs $1$ and a miss of $3$ costs $9$, which pushes
+    the estimate away from large misses.
+    \item \textbf{It is smooth and convex.} The function $r^2$ has no
+    corners and a single minimum, which is found by setting the
+    derivative to zero.
+    \item \textbf{The minimizer solves a linear system.} Because of
+    the previous point, the optimality conditions are linear, which
+    gives the closed form~\eqref{eq:laplacian_solution}.
+    \item \textbf{It is the natural choice for Gaussian noise.} When
+    the noise is Gaussian, least squares is the maximum-likelihood
+    estimate~\cite{hastie2009elements}.
+\end{enumerate}
+
+\begin{example}[Minimizing squared error gives the mean]
+\label{ex:mean}
+Three thermometers in the same room give $y=(19,20,21)$, so a single
+value $g$ is estimated. Scoring candidate values by
+$\sum_i (y_i-g)^2$ gives Table~\ref{tab:mean_example}. The best
+value is $g=20$, the mean of the observations. In general,
+minimizing the squared error over one number gives the mean.
+\end{example}
+
+\begin{table}[H]
+    \centering
+    \caption{Squared-error score of candidate values for the
+    observations $(19,20,21)$}
+    \label{tab:mean_example}
+    \begin{tabular}{rlr}
+        \toprule
+        $g$ & $(19-g)^2+(20-g)^2+(21-g)^2$ & Total\\
+        \midrule
+        18 & $1+4+9$ & 14\\
+        19 & $0+1+4$ & 5\\
+        20 & $1+0+1$ & \textbf{2}\\
+        21 & $4+1+0$ & 5\\
+        22 & $9+4+1$ & 14\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% ==================================================================
 \subsubsection{Derivation of the Solution}
+\label{subsubsec:laplacian_derivation}
+% ==================================================================
 
+Section~\ref{sec:mathematical_background} obtains the solution from
+the gradient and the Hessian in vector form. This section derives
+the same result node by node. The node-wise form explains what each
+row of the linear system means, and it is the form that the
+Huber-based method modifies. A chain of three sensors is used
+throughout:
+\begin{equation*}
+    1 \;\text{---}\; 2 \;\text{---}\; 3,
+    \qquad
+    w_{12}=w_{23}=1,
+    \qquad
+    \mathbf{y}=(20.2,\;25,\;19.8)^{\top}.
+\end{equation*}
+These are also the numbers of the outlier example in
+Section~\ref{subsec:huber_method}: the true value is $20$ at every
+sensor and sensor $2$ is an outlier.
+
+\paragraph{Building $L$ from the smoothness term.}
+For the chain, the smoothness term has one piece per edge. Expanding
+each square with $(p-q)^2=p^2-2pq+q^2$ gives
+\begin{equation*}
+    (x_1-x_2)^2+(x_2-x_3)^2
+    =
+    \underbrace{x_1^2+2x_2^2+x_3^2}_{\text{squared terms}}
+    \;\underbrace{-\,2x_1x_2-2x_2x_3}_{\text{cross terms}}.
+\end{equation*}
+The coefficient of $x_i^2$ is the number of neighbours of vertex $i$
+(one, two and one), which is its degree $d_i$. Each edge $(i,j)$
+contributes one cross term $-2x_ix_j$, and the pair $(1,3)$, which
+has no edge, contributes none. A symmetric matrix $M$ gives
+$\mathbf{x}^{\top}M\mathbf{x}=\sum_i M_{ii}x_i^2
++\sum_{i\neq j}M_{ij}x_ix_j$, where every off-diagonal pair appears
+twice. Each cross term $-2x_ix_j$ is therefore shared as $-1$ in
+position $(i,j)$ and $-1$ in position $(j,i)$, which gives
+\begin{equation*}
+    L=
+    \begin{bmatrix}
+        1 & -1 & 0\\
+        -1 & 2 & -1\\
+        0 & -1 & 1
+    \end{bmatrix}
+    =
+    \underbrace{\operatorname{diag}(1,2,1)}_{D}
+    -
+    \underbrace{\begin{bmatrix}
+        0 & 1 & 0\\
+        1 & 0 & 1\\
+        0 & 1 & 0
+    \end{bmatrix}}_{W},
+\end{equation*}
+in agreement with~\eqref{eq:graph_laplacian}. As a numerical check,
+for $\mathbf{x}=(1,4,2)^{\top}$ the edges give
+$(1-4)^2+(4-2)^2=13$, and the matrix gives
+$L\mathbf{x}=(-3,5,-2)^{\top}$ and
+$\mathbf{x}^{\top}L\mathbf{x}=-3+20-4=13$.
+
+With general weights the same rules apply. If $w_{12}=2$ and
+$w_{23}=3$, then
+$2(x_1-x_2)^2+3(x_2-x_3)^2
+=2x_1^2+5x_2^2+3x_3^2-4x_1x_2-6x_2x_3$, so the diagonal holds the
+total weight at each vertex, $(2,5,3)$, and each off-diagonal entry
+is $-w_{ij}$:
+\begin{equation*}
+    L=
+    \begin{bmatrix}
+        2 & -2 & 0\\
+        -2 & 5 & -3\\
+        0 & -3 & 3
+    \end{bmatrix},
+    \qquad
+    \mathbf{x}^{\top}L\mathbf{x}=2\cdot 9+3\cdot 4=30
+    \ \text{ for } \mathbf{x}=(1,4,2)^{\top}.
+\end{equation*}
+For any graph, $L_{ii}=\sum_j w_{ij}$ and $L_{ij}=-w_{ij}$
+(or $0$ without an edge).
+
+\paragraph{Meaning of $L\mathbf{x}$.}
+Each row of $L\mathbf{x}$ has the same form. For the chain,
+\begin{equation*}
+    L\mathbf{x}=
+    \begin{bmatrix}
+        x_1-x_2\\
+        2x_2-x_1-x_3\\
+        x_3-x_2
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+        x_1-x_2\\
+        (x_2-x_1)+(x_2-x_3)\\
+        x_3-x_2
+    \end{bmatrix},
+\end{equation*}
+where the diagonal entry $2$ of vertex $2$ has been split into one
+copy of $x_2$ per neighbour. With weights,
+\begin{equation}
+    (L\mathbf{x})_i=\sum_{j} w_{ij}\,(x_i-x_j),
+    \label{eq:laplacian_row}
+\end{equation}
+which measures how much vertex $i$ deviates from its neighbours: it
+is positive when $x_i$ lies above its neighbours, negative when it
+lies below them, and zero when $x_i$ equals the weighted average of
+its neighbours. For $\mathbf{x}=(1,4,2)^{\top}$, vertex $2$ lies
+above both neighbours by a total of $(4-1)+(4-2)=5$, and vertices
+$1$ and $3$ lie below their neighbour by $3$ and $2$, which is the
+vector $L\mathbf{x}=(-3,5,-2)^{\top}$ found above.
+
+\begin{remark}[Spring interpretation]
+If each edge is seen as a spring connecting the values of its two
+vertices, $-(L\mathbf{x})_i$ is the net force of the springs on
+vertex $i$: a vertex above its neighbours is pulled down and a vertex
+below them is pulled up. The springs always act to flatten the
+signal, and $\lambda$ plays the role of their stiffness.
+\end{remark}
+
+\paragraph{Node-wise optimality conditions.}
+The objective~\eqref{eq:laplacian_objective} for the chain is
+\begin{equation*}
+    J_L(\mathbf{x})
+    =(x_1-20.2)^2+(x_2-25)^2+(x_3-19.8)^2
+    +\lambda(x_1-x_2)^2+\lambda(x_2-x_3)^2.
+\end{equation*}
+Using $\frac{d}{dx}(x-c)^2=2(x-c)$ and keeping only the terms that
+contain each variable,
+\begin{align*}
+    \frac{\partial J_L}{\partial x_1}
+    &= 2(x_1-20.2)+2\lambda(x_1-x_2),\\
+    \frac{\partial J_L}{\partial x_2}
+    &= 2(x_2-25)+2\lambda\left[(x_2-x_1)+(x_2-x_3)\right],\\
+    \frac{\partial J_L}{\partial x_3}
+    &= 2(x_3-19.8)+2\lambda(x_3-x_2).
+\end{align*}
+The brackets are exactly the rows of $L\mathbf{x}$, so for every
+vertex
+\begin{equation}
+    \frac{\partial J_L}{\partial x_i}
+    =
+    2(x_i-y_i)+2\lambda(L\mathbf{x})_i .
+    \label{eq:laplacian_partial}
+\end{equation}
+For example, at $\mathbf{x}=\mathbf{y}$ with $\lambda=1$, the partial
+derivative for sensor $2$ is
+$0+2\left[(25-20.2)+(25-19.8)\right]=20$. A finite-difference check
+agrees: $J_L$ changes from $50.08$ to $50.2803$ when $x_2$ moves
+from $25$ to $25.01$. The derivative is positive, so the objective
+decreases when the outlier is moved down.
+
+At the minimizer every partial derivative vanishes. Dividing by $2$,
+\begin{equation}
+    (x_i-y_i)+\lambda(L\mathbf{x})_i=0
+    \qquad\text{for every vertex } i .
+    \label{eq:laplacian_balance}
+\end{equation}
+Each condition is a balance between two effects: the observation
+pulls the estimate towards $y_i$, and the edges pull it towards the
+neighbouring estimates. At the solution the two pulls cancel.
+
+\paragraph{From node-wise conditions to the linear system.}
+Stacking the conditions~\eqref{eq:laplacian_balance} as a vector,
+the first terms form $\mathbf{x}-\mathbf{y}$ and the second terms
+form $\lambda L\mathbf{x}$. Hence
+$\mathbf{x}-\mathbf{y}+\lambda L\mathbf{x}=\mathbf{0}$, and writing
+$\mathbf{x}=I\mathbf{x}$,
+\begin{equation}
+    (I+\lambda L)\,\mathbf{x}=\mathbf{y},
+    \label{eq:laplacian_system}
+\end{equation}
+which is~\eqref{eq:laplacian_solution}. For the chain,
+\begin{equation*}
+    I+\lambda L=
+    \begin{bmatrix}
+        1+\lambda & -\lambda & 0\\
+        -\lambda & 1+2\lambda & -\lambda\\
+        0 & -\lambda & 1+\lambda
+    \end{bmatrix},
+\end{equation*}
+and multiplying it by $\mathbf{x}$ gives back the three conditions.
+For the $32$-vertex graph the system has the same form with a
+$32\times 32$ matrix.
+
+\begin{remark}[Scaling]
+The factor $2$ was removed in~\eqref{eq:laplacian_balance} because
+it appears in both terms of~\eqref{eq:laplacian_partial}. If the
+fidelity term were written as $\frac{1}{2}\sum_i(y_i-x_i)^2$ while
+the smoothness term stayed $\lambda\,\mathbf{x}^{\top}L\mathbf{x}$,
+only the first derivative would lose its factor $2$, and the system
+would become $(I+2\lambda L)\mathbf{x}=\mathbf{y}$. The method is the
+same, but every value of $\lambda$ would act twice as strongly. This
+is why the scaling is fixed once in
+Section~\ref{sec:mathematical_background}.
+\end{remark}
+
+\begin{example}[Two sensors]
+\label{ex:two_sensors}
+Two neighbouring sensors with $w_{12}=1$ observe $\mathbf{y}=(18,22)$,
+so $J_L=(18-x_1)^2+(22-x_2)^2+\lambda(x_1-x_2)^2$.
+Table~\ref{tab:two_sensor_scores} scores a few candidates for
+$\lambda=1$. Neither copying the observations nor making the two
+values equal is best: the minimizer is a compromise in which the two
+values move towards each other without meeting.
+
+The conditions~\eqref{eq:laplacian_balance} are
+$(x_1-18)+\lambda(x_1-x_2)=0$ and $(x_2-22)+\lambda(x_2-x_1)=0$.
+Adding them cancels the $\lambda$ terms and gives $x_1+x_2=40$, so
+the mean $20$ is preserved. Subtracting them gives, for the gap
+$g=x_2-x_1$, $(g-4)+2\lambda g=0$, that is
+\begin{equation*}
+    g=\frac{4}{1+2\lambda}.
+\end{equation*}
+The original gap is divided by $1+2\lambda$
+(Table~\ref{tab:two_sensor_lambda}). With an edge weight $w$ the gap
+becomes $4/(1+2\lambda w)$, so for $w=3$ and $\lambda=1$ it shrinks
+to $4/7\approx 0.57$: strongly linked neighbours are pulled together
+more strongly.
+\end{example}
+
+\begin{table}[H]
+    \centering
+    \caption{Objective $J_L$ of candidate estimates for
+    $\mathbf{y}=(18,22)$ and $\lambda=1$}
+    \label{tab:two_sensor_scores}
+    \begin{tabular}{lrrr}
+        \toprule
+        Estimate $(x_1,x_2)$ & Fidelity & Smoothness & $J_L$\\
+        \midrule
+        $(18,22)$, copy the observations & $0$ & $16$ & $16$\\
+        $(20,20)$, equal values & $8$ & $0$ & $8$\\
+        $(19,21)$ & $2$ & $4$ & $6$\\
+        $(19.33,20.67)$ & $3.56$ & $1.78$ & $\mathbf{5.33}$\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{Solution of the two-sensor example for several values
+    of $\lambda$}
+    \label{tab:two_sensor_lambda}
+    \begin{tabular}{rrrr}
+        \toprule
+        $\lambda$ & $x_1$ & $x_2$ & Gap $4/(1+2\lambda)$\\
+        \midrule
+        0 & 18.00 & 22.00 & 4.00\\
+        0.3 & 18.75 & 21.25 & 2.50\\
+        0.5 & 19.00 & 21.00 & 2.00\\
+        1 & 19.33 & 20.67 & 1.33\\
+        2 & 19.60 & 20.40 & 0.80\\
+        5 & 19.82 & 20.18 & 0.36\\
+        100 & 19.99 & 20.01 & 0.02\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{example}[Three-sensor chain, solved by hand]
+\label{ex:chain_laplacian}
+For the chain with $\lambda=1$, the system~\eqref{eq:laplacian_system}
+reads
+\begin{equation*}
+    2x_1-x_2=20.2,\qquad
+    -x_1+3x_2-x_3=25,\qquad
+    -x_2+2x_3=19.8.
+\end{equation*}
+The outer equations give $x_1=(20.2+x_2)/2$ and
+$x_3=(19.8+x_2)/2$. Substituting them into the middle equation gives
+$-(20+x_2)+3x_2=25$, so $x_2=22.5$, and then $x_1=21.35$ and
+$x_3=21.15$. The solution is
+\begin{equation*}
+    \xhat=(21.35,\;22.5,\;21.15)^{\top},
+\end{equation*}
+which is also the result of a numerical solver.
+Table~\ref{tab:chain_balance} confirms that every balance
+condition~\eqref{eq:laplacian_balance} holds. The objective at this
+point is $J_L=12.54$. Moving $x_2$ to $22.6$ raises it to $12.57$, and
+the flat estimate $(20,20,20)$ gives $25.08$.
+
+Two observations are important for what follows. The outlier is
+pulled down, from $25$ to $22.5$. However, the two honest sensors are
+pulled up, from $20.2$ to $21.35$ and from $19.8$ to $21.15$, away
+from the true value $20$. Through the edges, the outlier has
+displaced its neighbours. This effect is analysed in
+Section~\ref{subsec:huber_method}.
+\end{example}
+
+\begin{table}[H]
+    \centering
+    \caption{Balance conditions at the solution of the three-sensor
+    chain ($\lambda=1$)}
+    \label{tab:chain_balance}
+    \begin{tabular}{crrr}
+        \toprule
+        Sensor & $x_i-y_i$ & $(L\mathbf{x})_i$ & Sum\\
+        \midrule
+        1 & $21.35-20.2=+1.15$ & $21.35-22.5=-1.15$ & $0$\\
+        2 & $22.5-25=-2.50$ & $(22.5-21.35)+(22.5-21.15)=+2.50$ & $0$\\
+        3 & $21.15-19.8=+1.35$ & $21.15-22.5=-1.35$ & $0$\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Weighted-average form.}
+Row $i$ of~\eqref{eq:laplacian_system} reads
+$(1+\lambda d_i)\,x_i-\lambda\sum_j w_{ij}x_j=y_i$, which can be
+rearranged as
+\begin{equation}
+    x_i=
+    \frac{1\cdot y_i+\lambda\sum_{j} w_{ij}\,x_j}
+         {1+\lambda\sum_{j} w_{ij}} .
+    \label{eq:laplacian_average}
+\end{equation}
+Each estimate is therefore a weighted average of its own observation,
+with weight $1$, and of its neighbours' estimates, with weight
+$\lambda w_{ij}$ each. For the chain with $\lambda=1$, this gives
+$x_1=(20.2+22.5)/2=21.35$ and $x_2=(25+21.35+21.15)/3=22.5$. With
+$\lambda=0.5$ the solution is $(21.13,\,23,\,20.87)$, and
+$x_2=(25+0.5\cdot 21.13+0.5\cdot 20.87)/(1+0.5+0.5)=23$: with a
+smaller $\lambda$ the neighbours carry less weight and $x_2$ stays
+closer to its observation. The averages cannot be computed one
+vertex at a time, because each of them depends on the unknown
+estimates of the neighbours; this is why the whole system is solved
+at once.
+
+The weight $1$ given to every observation
+in~\eqref{eq:laplacian_average} is the point that the Huber-based
+method changes: it replaces this weight by a trust weight that is
+small for a suspicious observation
+(Section~\ref{subsec:huber_method}).
+
+% ==================================================================
 \subsubsection{Algorithm and Implementation}
+\label{subsubsec:laplacian_algorithm}
+% ==================================================================
 
+The method requires a single linear solve:
+\begin{algorithm}[H]
+    \caption{Laplacian-based recovery}
+    \label{alg:laplacian}
+    \begin{algorithmic}[1]
+        \Require graph $G$ with $n$ vertices, observations
+        $\mathbf{y}$, parameter $\lambda\geq 0$
+        \State $L \gets D-W$, with the vertices ordered
+        $0,1,\ldots,n-1$ as in $\mathbf{y}$
+        \State Solve $(I+\lambda L)\,\xhat=\mathbf{y}$
+        \State \Return $\xhat$
+    \end{algorithmic}
+\end{algorithm}
+
+The system is solved directly instead of forming
+$(I+\lambda L)^{-1}$, which is cheaper and numerically more accurate.
+The matrix is symmetric positive definite
+(Section~\ref{subsubsec:laplacian_properties}), so the solve always
+succeeds. For $n=32$ the cost is negligible. The Laplacian is built
+from the edge weights of $G$ with the vertex order of $\mathbf{y}$,
+so that row $i$ of the system corresponds to vertex $i$.
+
+\todo{P2: add the function signature and a short code listing of the
+implementation, and state how it satisfies the method rules of
+Section~\ref{subsec:health_check} (deterministic output, $G$ and
+$\mathbf{y}$ unchanged, parameters passed by name).}
+
+% ==================================================================
 \subsubsection{Hyperparameter Configuration}
+\label{subsubsec:laplacian_hyperparameters}
+% ==================================================================
 
+The value of $\lambda$ sets a trade-off. If it is too small, the
+noise remains and the estimate follows the raw observations. If it is
+too large, the signal is over-smoothed: when the true signal varies
+across the graph, as a gradient or as regions at different levels,
+real differences are flattened together with the noise. The best
+value depends on the noise level and on the shape of the true signal,
+neither of which can be computed from $\mathbf{y}$ alone. It is
+therefore selected on the synthetic datasets of the shared simulator,
+following Section~\ref{subsec:tuning}.
+
+Candidate values are spaced multiplicatively:
+\begin{equation*}
+    \lambda\in\{0.03,\;0.1,\;0.3,\;1,\;3,\;10\}.
+\end{equation*}
+Equal ratios rather than equal steps are appropriate because the
+effect of $\lambda$ is multiplicative: in
+Example~\ref{ex:two_sensors} the gap shrinks like $1/(1+2\lambda)$, so
+going from $0.1$ to $0.3$ changes the result about as much as going
+from $1$ to $3$.
+
+\todo{P2: insert the grid results (average RMSE per signal type) and
+the selected $\lambda$. Cross-check: the ``huge $\delta$'' column of
+the Huber grid (Section~\ref{subsec:huber_method}) is exactly this
+method; on the tuning seeds in the main case, its best value is
+$\lambda=0.3$ with an overall average RMSE of $0.575$ ($300$ trials).
+The two numbers should agree.}
+
+% ==================================================================
 \subsubsection{Mathematical Properties}
+\label{subsubsec:laplacian_properties}
+% ==================================================================
 
+\begin{proposition}[Existence and uniqueness]
+For every $\lambda\geq 0$, the matrix $I+\lambda L$ is symmetric
+positive definite, and the system~\eqref{eq:laplacian_system} has
+exactly one solution, which is the unique global minimizer
+of~\eqref{eq:laplacian_objective}.
+\end{proposition}
+
+\begin{proof}
+For $\mathbf{x}\neq\mathbf{0}$,
+$\mathbf{x}^{\top}(I+\lambda L)\mathbf{x}
+=\|\mathbf{x}\|_2^2+\lambda\,\mathbf{x}^{\top}L\mathbf{x}
+\geq\|\mathbf{x}\|_2^2>0$, because $L$ is positive semidefinite
+(Section~\ref{sec:mathematical_background}). The objective is
+therefore a strictly convex quadratic, whose unique minimizer is the
+point where the gradient vanishes~\cite[Ch.~3--4]{boyd2004convex}.
+\end{proof}
+
+Geometrically, both terms of~\eqref{eq:laplacian_objective} are sums
+of squares: the fidelity term curves upwards in every direction, and
+the smoothness term is never negative, so it can only make the
+objective steeper. For the chain with $\lambda=1$, the eigenvalues of
+$I+L$ are $1$, $2$ and $4$, all positive.
+
+\begin{proposition}[Preservation of the mean]
+The solution satisfies $\sum_i \widehat{x}_i=\sum_i y_i$.
+\end{proposition}
+
+\begin{proof}
+Since $L\mathbf{1}=\mathbf{0}$ and $L$ is symmetric,
+$\mathbf{1}^{\top}L=\mathbf{0}^{\top}$. Multiplying
+$(I+\lambda L)\xhat=\mathbf{y}$ on the left by $\mathbf{1}^{\top}$
+gives $\mathbf{1}^{\top}\xhat=\mathbf{1}^{\top}\mathbf{y}$.
+\end{proof}
+
+The proposition explains the two examples: the mean $20$ is kept in
+Example~\ref{ex:two_sensors}, and in Example~\ref{ex:chain_laplacian}
+$21.35+22.5+21.15=65=20.2+25+19.8$. In terms of the spring
+interpretation, each edge pulls its two vertices with equal and
+opposite forces, so it can move values around but cannot change their
+total.
+
+\begin{proposition}[Linearity and shift equivariance]
+The solution $\xhat=(I+\lambda L)^{-1}\mathbf{y}$ is linear in
+$\mathbf{y}$. Moreover, adding a constant $c$ to every observation
+adds $c$ to every estimate.
+\end{proposition}
+
+\begin{proof}
+Linearity is immediate. Since $L\mathbf{1}=\mathbf{0}$,
+$(I+\lambda L)(\xhat+c\mathbf{1})=\mathbf{y}+c\mathbf{1}$, so
+$\xhat+c\mathbf{1}$ is the solution for the observations
+$\mathbf{y}+c\mathbf{1}$.
+\end{proof}
+
+Shift equivariance is the property checked by the ``$+100$'' test of
+the method health check (Section~\ref{subsec:health_check}).
+
+\paragraph{Locality.}
+A disturbance at one vertex affects mainly its neighbourhood, and its
+effect decays with graph distance. Table~\ref{tab:locality} shows a
+chain of five sensors whose middle observation is $25$ while all
+others are $20$. The direct neighbours are affected the most and the
+vertices two steps away less. A larger $\lambda$ pulls the disturbed
+value down more strongly but spreads its effect further.
+
+\begin{table}[H]
+    \centering
+    \caption{Five-sensor chain with observations
+    $(20,20,25,20,20)$: spread of one disturbance}
+    \label{tab:locality}
+    \begin{tabular}{rrrrrr}
+        \toprule
+        $\lambda$ & $x_1$ & $x_2$ & $x_3$ & $x_4$ & $x_5$\\
+        \midrule
+        0.5 & 20.26 & 20.79 & \textbf{22.89} & 20.79 & 20.26\\
+        1 & 20.45 & 20.91 & \textbf{22.27} & 20.91 & 20.45\\
+        2 & 20.65 & 20.97 & \textbf{21.77} & 20.97 & 20.65\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% ==================================================================
 \subsubsection{Advantages and Limitations}
+\label{subsubsec:laplacian_limitations}
+% ==================================================================
+
+\paragraph{Advantages.}
+\begin{itemize}[nosep]
+    \item The solution has a closed form and is computed by a single
+    linear solve.
+    \item The solution exists, is unique and does not depend on any
+    starting point.
+    \item There is only one hyperparameter, $\lambda$.
+    \item Least squares is the maximum-likelihood estimate under
+    Gaussian noise.
+    \item The method is linear and shift equivariant, which makes its
+    behaviour easy to predict and to test.
+\end{itemize}
+
+\paragraph{Limitations.}
+\begin{itemize}[nosep]
+    \item \textbf{Outliers displace their neighbours.} The pull of an
+    observation on its estimate grows without bound with the residual,
+    and the edges pass this pull on to the neighbouring estimates
+    (Example~\ref{ex:chain_laplacian}). On the three-sensor chain no
+    value of $\lambda$ brings the RMSE below $1.67$, whereas simply
+    ignoring the outlier would give about $0.16$. Least squares is
+    known to be very sensitive to unusual
+    observations~\cite{fox2018robust}. This limitation motivates the
+    Huber-based method, and its full analysis is given in
+    Section~\ref{subsec:huber_method}.
+    \item \textbf{Sharp transitions are blurred.} The smoothness term
+    penalizes every difference quadratically, including real jumps at
+    regional boundaries or localized events, which are smoothed like
+    noise. Graph total variation (Section~\ref{sec:mathematical_background})
+    is designed to preserve such transitions.
+    \item \textbf{The best $\lambda$ depends on the data.} A value
+    tuned for one noise level or signal shape may over- or
+    under-smooth another.
+\end{itemize}
+
+\todo{P2: add the measured performance of the method (main case and
+robustness situations) and its observed strengths and weaknesses.}
