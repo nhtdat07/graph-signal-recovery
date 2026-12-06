@@ -31,7 +31,7 @@ This is the scaling used by Boyd & Vandenberghe. Small misses count as normal no
 |---|---|---|---|
 | **Serving** | `solve_huber(G, y, _lambda, delta)`, the function the simulator, the team's competition and the final submission call | **Inner loop (IRLS):** reweight → solve $(W + \lambda L)x = Wy$ → repeat until the largest change < `P3_TOLERANCE` | Yes, when serving |
 | **Training** | `p3_train(...)`, a coarse-to-fine search for `_lambda` and `delta` | **Outer loop:** see below | No. Only the simulator's **tuning** seeds |
-| **Run training** | With `P3_RETRAIN = True`, runs the search, applies the result for this session, and prints two lines to paste into the serving cell. With `False` (the default), it skips the search | — | No |
+| **Run training** | With `P3_RETRAIN = True`, runs the search, applies the result for this session, and prints one line to paste into the serving cell. With `False` (the default), it skips the search | — | No |
 | **Checks** | P1's health check, robustness table, IRLS round counts (tuning seeds only) | — | No |
 | **Serving on real data** | Huber on the real readings: inner-loop convergence and the sensors Huber trusts less | — | Yes |
 
@@ -50,7 +50,7 @@ The trained knobs are saved as a literal at the top of the **serving** cell:
 
 ```python
 P3_TRAINED = {"_lambda": 0.3, "delta": 0.7}
-P3_TRAINED_BASELINE_LAMBDA = 0.3
+P3_TRAINED_BASELINE_LAMBDA = 0.5
 ```
 
 `solve_huber(G, y)` with no knobs given reads `P3_TRAINED` **every time it is called**, so it always serves the latest saved knobs. For the scoreboard or the competition, register the method as either of these. Both use the latest saved knobs:
@@ -60,7 +60,7 @@ P3_TRAINED_BASELINE_LAMBDA = 0.3
 "Huber (P3)": (solve_huber, P3_TRAINED)
 ```
 
-`P3_TRAINED_BASELINE_LAMBDA` is the best λ for the plain Laplacian (δ huge). The checks use it as a fair baseline for comparison.
+`P3_TRAINED_BASELINE_LAMBDA` is the best λ for the plain Laplacian (δ huge). The checks use it as a fair baseline for comparison. It is P2's fine-tuned value (`P2_TRAINED`, λ = 0.5), not the best value of P3's coarse grid (0.3): P3's fine stages only refine λ around the winning δ, so the huge-δ column never gets past the coarse grid, which jumps from 0.3 to 1 and misses the optimum (see `P2_Laplace_Guide.md`, section 6). Retraining P3 does not change it. If P2 retrains, the run-training cell prints a note when the two values differ.
 
 ## 4. How to run
 
@@ -75,7 +75,7 @@ P3_TRAINED_BASELINE_LAMBDA = 0.3
    - For a quick look, set `P3_TRIALS = 50`. Use 300, the default `N_TRIALS`, for values you send to P1.
 3. Run that cell. It shows the stages, the coarse grid and a plot of every pair scored, and it **applies the new knobs straight away** for the rest of the session.
    - Time grows with the number of situations: about 15–25 minutes per situation with 300 trials. All 12 cases take about 3–5 hours with 300 trials, or about 40 minutes with 50 trials.
-4. At the end it prints two lines. **Paste them over the old lines** at the top of the serving cell, then run the serving cell again. This makes the new knobs permanent.
+4. At the end it prints one line. **Paste it over the old `P3_TRAINED` line** at the top of the serving cell, then run the serving cell again. This makes the new knobs permanent.
 5. Set `P3_RETRAIN` back to `False`, so "Run All" does not retrain every time.
 
 ⚠️ Do not run two long simulator jobs at the same time. Both slow down a lot.
@@ -121,10 +121,12 @@ With more than one situation, a knob pair's score is its error averaged over all
 | Method | Main case | Less noise | More noise | No outliers | Big outliers | Neighbor outliers |
 |---|---|---|---|---|---|---|
 | Do nothing | 0.933 | 0.783 | 1.170 | 0.697 | 1.415 | 1.032 |
-| **Huber (P3)** | **0.549** | **0.490** | **0.654** | 0.494 | **0.576** | **0.580** |
-| Laplacian (λ = 0.3, huge δ) | 0.575 | 0.511 | 0.689 | **0.473** | 0.804 | 0.665 |
+| **Huber (P3)** | **0.549** | **0.490** | 0.654 | 0.494 | **0.576** | **0.580** |
+| Laplacian (λ = 0.5, huge δ) | 0.558 | 0.515 | **0.645** | **0.487** | 0.731 | 0.640 |
 
-Huber is slightly worse than the plain Laplacian only when there are no outliers. Being suspicious costs a little when no sensor is broken.
+The Laplacian row uses λ = 0.5 and its numbers come from P2's run of the same simulator (`P2_Laplace_Guide.md`). Rerun the checks cell to refresh the notebook's own table. With λ = 0.3, the old baseline, it scored 0.575 / 0.511 / 0.689 / 0.473 / 0.804 / 0.665, which made it look worse than it is.
+
+Huber is better in the main case, with less noise, and with big or neighbouring outliers. It is slightly worse than the tuned Laplacian with no outliers (0.494 vs 0.487) and with more noise (0.654 vs 0.645). Being suspicious costs a little when no sensor is broken, or when large honest noise looks like outliers.
 
 **Health check:** all pass. One scoreboard row takes about 6 seconds.
 
