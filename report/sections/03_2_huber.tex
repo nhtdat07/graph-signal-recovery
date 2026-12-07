@@ -584,46 +584,28 @@ $\lambda$ and $\delta$ have to be tuned together
 (Section~\ref{subsubsec:huber_hyperparameters}).
 
 \paragraph{Two facts about the objective.}
-\textbf{1. It is convex}, that is, bowl-shaped with no dents. The
-parabola and the straight lines of $\varphi_\delta$ are each convex and
-meet smoothly~\cite[Sec.~6.1.2]{boyd2004convex}, and the smoothness
-term is convex because $L$ is positive semidefinite. A sum of convex
-pieces is convex. This gives the following guarantees.
+\textbf{1. It is bowl-shaped (convex).} Both parts of $J_\delta$ are
+bowls. The Huber penalty is a parabola in the middle with straight
+sides that keep going up (Figure~\ref{fig:huber_penalty}): still a
+bowl, only with straight walls. The smoothness term is a sum of
+squared differences $w_{ij}(x_i-x_j)^2$, which is also a bowl. Adding
+bowls gives a bowl~\cite[Sec.~6.1.2]{boyd2004convex}, and a bowl has
+a bottom and no false bottoms:
 
-\begin{proposition}[The objective has one lowest point]
+\begin{proposition}[No false bottoms]
 \label{prop:huber_existence}
-Let $\lambda\geq 0$ and $\delta>0$.
-\begin{enumerate}[nosep]
-    \item $J_\delta$ is convex and smooth (its slope has no jumps).
-    \item $J_\delta$ has a lowest point, and any point where all
-    slopes are zero is a lowest point.
-    \item If $\lambda>0$, the graph is connected, and at that lowest
-    point at least one residual is strictly inside $\delta$, then the
-    lowest point is unique.
-\end{enumerate}
+For $\lambda\geq 0$ and $\delta>0$, $J_\delta$ has a lowest point, and
+any point where all slopes are zero is a lowest
+point~\cite[Sec.~4.2.3]{boyd2004convex}. If also $\lambda>0$, the
+graph is connected and at least one residual is inside $\delta$, the
+lowest point is unique.
 \end{proposition}
 
-\begin{proof}
-(1) was explained above~\cite[Ch.~3]{boyd2004convex}.
-(2) Far away from the data, $J_\delta$ grows at least like
-$2\delta\norm{\mathbf{y}-\mathbf{x}}_1$, because
-$\varphi_\delta(r)\geq 2\delta\abs{r}-\delta^2$, so it cannot keep
-decreasing forever and must reach a lowest point. For a smooth convex
-function, zero slope means lowest point~\cite[Sec.~4.2.3]{boyd2004convex}.
-(3) If there were two lowest points, the whole segment between them
-would be at the same lowest level. Along that segment every term would
-have to be a straight line. For the smoothness term this only happens
-if the two points differ by the same constant $c$ at every sensor
-(connected graph). But the sensor whose residual is inside $\delta$
-contributes a parabola $(y_i-\widehat{x}_i-tc)^2$, which is a straight
-line only if $c=0$. So the two points are the same.
-\end{proof}
-
-The condition in point 3 is the normal situation: with $\delta$ about
-the noise size, most honest residuals are inside $\delta$. It only
-rules out the odd case where every single residual is past $\delta$.
-In practice, the important message is: \emph{there are no false
-bottoms}. Any lowest point we find is the lowest point.
+The extra condition for uniqueness is the normal situation: with
+$\delta$ about the noise size, most honest residuals are inside
+$\delta$. For us, the proposition means that when the method of the
+next subsection stops at a point where all slopes are zero, it has
+found the best possible answer.
 
 \textbf{2. But it is no longer a pure quadratic.} The slope switches
 formula at $\abs{r}=\delta$, and we do not know in advance which
