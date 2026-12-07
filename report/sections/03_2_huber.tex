@@ -8,7 +8,7 @@
 % (Section~\ref{subsec:laplacian_method}) instead of repeating them.
 % Please keep these labels in 03_1_laplacian.tex:
 %   ex:mean, ex:chain_laplacian, tab:chain_balance, tab:locality,
-%   eq:laplacian_balance, prop:laplacian_mean.
+%   eq:laplacian_balance, prop:laplacian_mean, alg:laplacian.
 % All numbers in this introduction are illustrative examples computed
 % by P3; they are not simulator results.
 % ------------------------------------------------------------------
@@ -946,10 +946,324 @@ decided mostly by its neighbours.
 \label{subsubsec:huber_algorithm}
 % ==================================================================
 
+Section~\ref{subsubsec:huber_irls} explained the idea of the loop. This
+section writes it down as a recipe, then shows how we implemented it.
+
+\paragraph{The recipe in plain words.}
+\leavevmode
+\begin{itemize}[nosep]
+    \item \textbf{Inputs:} the graph $G$ (which gives the Laplacian
+    $L$), the readings $\mathbf{y}$, and the two knobs $\lambda\geq 0$
+    and $\delta>0$.
+    \item \textbf{Start:} $\mathbf{x}^{(0)}=\mathbf{y}$, the readings
+    themselves.
+    \item \textbf{Repeat} for rounds $\ell=1,2,\ldots$:
+    \begin{enumerate}[nosep]
+        \item \emph{residuals:} $r_i=y_i-x_i^{(\ell-1)}$ for every
+        sensor;
+        \item \emph{weights:} $\omega_i=1$ if $\abs{r_i}\leq\delta$,
+        else $\omega_i=\delta/\abs{r_i}$;
+        \item \emph{solve:}
+        $(\Omega+\lambda L)\,\mathbf{x}^{(\ell)}=\Omega\,\mathbf{y}$;
+        \item \emph{stop} when no sensor moved by more than a tiny
+        amount $\tau$, that is
+        $\max_i\abs{x_i^{(\ell)}-x_i^{(\ell-1)}}<\tau$, or after a safe
+        maximum of $\ell_{\max}$ rounds.
+    \end{enumerate}
+    \item \textbf{Output:} $\xhat$, the last estimate, and the final
+    trust weights, which tell us which sensors the method distrusted.
+\end{itemize}
+The same steps as pseudocode are given in Algorithm~\ref{alg:huber_irls}.
+
+\begin{algorithm}[H]
+    \caption{Huber-based recovery with IRLS}
+    \label{alg:huber_irls}
+    \begin{algorithmic}[1]
+        \Require graph $G$ with $n$ vertices, observations
+        $\mathbf{y}$, parameters $\lambda\geq 0$ and $\delta>0$,
+        tolerance $\tau$, maximum number of rounds $\ell_{\max}$
+        \State $L \gets D-W$, with the vertices ordered
+        $0,1,\ldots,n-1$ as in $\mathbf{y}$
+        \State $\mathbf{x}^{(0)} \gets \mathbf{y}$
+        \For{$\ell=1,2,\ldots,\ell_{\max}$}
+            \State $r_i \gets y_i-x_i^{(\ell-1)}$ for every vertex $i$
+            \State $\omega_i \gets 1$ if $\abs{r_i}\leq\delta$, else
+            $\omega_i \gets \delta/\abs{r_i}$
+            \State $\Omega \gets \operatorname{diag}(\omega_0,\ldots,\omega_{n-1})$
+            \State Solve $(\Omega+\lambda L)\,\mathbf{x}^{(\ell)}=\Omega\,\mathbf{y}$
+            \If{$\max_i\abs{x_i^{(\ell)}-x_i^{(\ell-1)}}<\tau$}
+                \State \textbf{break}
+            \EndIf
+        \EndFor
+        \State $\xhat \gets$ the last estimate $\mathbf{x}^{(\ell)}$
+        \State $\boldsymbol{\omega} \gets$ the weights computed from
+        $\mathbf{y}-\xhat$
+        \State \Return $\xhat$ and $\boldsymbol{\omega}$
+    \end{algorithmic}
+\end{algorithm}
+
+\paragraph{Choices in our implementation.}
+\leavevmode
+\begin{itemize}[nosep]
+    \item \textbf{Start at the readings.} With
+    $\mathbf{x}^{(0)}=\mathbf{y}$ all weights in round 1 are $1$, so
+    round 1 is exactly the Laplacian-based method
+    (Algorithm~\ref{alg:laplacian}), and the later rounds only correct
+    it. Because $J_\delta$ is convex, the start does not change the
+    final answer (Section~\ref{subsubsec:huber_convergence}); it only
+    changes how many rounds are needed.
+    \item \textbf{Stop rule: $\tau=10^{-6}$ on the largest change.}
+    The change is measured in the same unit as the readings, so the
+    loop stops when no sensor moves by more than $10^{-6}$, far
+    below the noise level. Section~\ref{sec:evaluation} suggests a relative change of
+    the whole vector instead; we use the largest single change because
+    it is easy to read and it is stricter for every individual sensor.
+    \item \textbf{Safety cap: $\ell_{\max}=200$ rounds.} This is only a
+    safety net and is never reached in practice. In our run on $300$
+    simulated datasets of the main case ($100$ per signal type,
+    tuning seeds, saved knobs), the loop needed $13$ to $43$ rounds,
+    $19$ in the median and $20.6$ on average. On the real readings it
+    needed $15$ rounds.
+    \item \textbf{One direct solve per round.} Each round solves a
+    $32\times32$ system with \texttt{np.linalg.solve}, as in the
+    Laplacian method, without computing an inverse. With about $20$
+    rounds, one call takes well under a second.
+    \item \textbf{No division by zero.} The formula $\delta/\abs{r_i}$ is
+    used only when $\abs{r_i}>\delta>0$. A residual of $0$ (as in
+    round 1) falls in the ``weight $1$'' case.
+    \item \textbf{Every solve has exactly one answer.} All weights are
+    in $(0,1]$, so $\Omega+\lambda L$ is positive definite (the bullet
+    ``The solve always works'' in
+    Section~\ref{subsubsec:huber_irls}). This also holds for
+    $\lambda=0$, where the matrix is just $\Omega$. The code rejects
+    $\lambda<0$ and $\delta\leq 0$.
+\end{itemize}
+
+\paragraph{How the method is called.}
+The rest of the team calls the method through one function,
+\texttt{solve\_huber(G, y, \_lambda=None, delta=None)}. A knob that is
+left out is read from the saved knobs \texttt{P3\_TRAINED} at the moment
+of the call, so every comparison and the final submission always use
+the latest tuned values (Section~\ref{subsubsec:huber_hyperparameters}).
+The function follows the method rules of
+Section~\ref{subsec:health_check}, and we checked each of them:
+\begin{itemize}[nosep]
+    \item \textbf{Same input, same output.} There is no randomness
+    anywhere in the loop.
+    \item \textbf{The inputs are not changed.} The loop works on a copy
+    of $\mathbf{y}$ and only reads $G$.
+    \item \textbf{Knobs by name.} \texttt{\_lambda} and \texttt{delta}
+    are named arguments, so a misspelled name raises an error.
+    \item \textbf{Adding $100$ to every reading adds $100$ to every
+    estimate.} The residuals $y_i-x_i$, and therefore the weights, do
+    not change, and $L$ does not see a constant shift ($L\mathbf{1}=
+    \mathbf{0}$, since every row of $L$ sums to $0$). In our run the
+    difference from an exact shift of $100$ was below $10^{-13}$.
+\end{itemize}
+
+\paragraph{Two different loops: solving and tuning.}
+It is easy to mix up two loops that both appear in this method.
+The \emph{inner loop} is IRLS itself (Algorithm~\ref{alg:huber_irls}):
+it computes $\xhat$ for one set of readings, with $\lambda$ and $\delta$
+fixed. The \emph{outer loop} chooses $\lambda$ and $\delta$: for each
+candidate pair it runs the whole method, with its own inner loop, on
+many simulated datasets and averages the error against the known truth.
+Table~\ref{tab:inner_outer} puts them side by side.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Inner loop (solving) and outer loop (tuning)}
+    \label{tab:inner_outer}
+    \small\begin{tabular}{>{\raggedright}p{2.6cm}>{\raggedright}p{5.8cm}>{\raggedright\arraybackslash}p{5.8cm}}
+        \toprule
+        & Inner loop (IRLS) & Outer loop (tuning)\\
+        \midrule
+        Question & Given $\lambda,\delta$: what is $\xhat$ for these
+        readings? & Which $\lambda,\delta$ work best on average?\\
+        Runs over & rounds $\ell=1,2,\ldots$ (about $20$) & candidate
+        pairs $\times$ simulated datasets\\
+        What changes & the weights $\omega_i$ and the estimate
+        $\mathbf{x}$ & the knobs $\lambda,\delta$\\
+        Uses the truth? & never, it only sees $\mathbf{y}$ & yes, the
+        simulated truth, only to score\\
+        Kept afterwards & $\xhat$ for this dataset; the weights are
+        thrown away & the chosen pair $(\lambda,\delta)$\\
+        When it runs & every time the method is called & once, before
+        the method is delivered\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The outer loop is far more expensive than a single call of the method.
+Scoring one candidate pair means running the method on
+$3\times300=900$ simulated datasets, at about $20$ rounds each, so
+roughly $18{,}000$ small solves, and a full search scores up to $150$
+pairs. This is the main reason why the inner loop has to be cheap and
+needs a clear stop rule. How the candidate pairs are chosen and scored
+is described in Section~\ref{subsubsec:huber_hyperparameters}
+(Algorithm~\ref{alg:huber_tuning}).
+
+In short: IRLS is the solver that computes $\xhat$ for a given input
+and fixed $(\lambda,\delta)$. The two knobs are chosen separately,
+once, on simulated data. Nothing is learned from the data and kept:
+the trust weights are worked out again from scratch for every new
+input, and only $\lambda$ and $\delta$ carry over from one dataset to
+the next.
+
 % ==================================================================
 \subsubsection{Hyperparameter Configuration}
 \label{subsubsec:huber_hyperparameters}
 % ==================================================================
+
+The method has two knobs: the smoothness strength $\lambda$ and the
+Huber threshold $\delta$. Neither can be computed from the readings
+$\mathbf{y}$ alone. To tell whether one pair gives better estimates
+than another, we would need the true signal, and for the real data it
+is hidden. So the knobs are chosen on the simulator's synthetic
+datasets, where the truth is known, following the protocol of
+Section~\ref{subsec:tuning}. This is the outer loop of
+Table~\ref{tab:inner_outer}. This section describes how one pair is
+scored, which values are tried, and how the search moves from a rough
+grid to finer ones.
+
+\paragraph{How one pair is scored.}
+To score a candidate pair $(\lambda,\delta)$, the method is run on the
+simulator's tuning datasets: $T=300$ datasets for each of the $3$
+signal types. Each estimate is compared with the true signal of its
+dataset by the RMSE, the RMSEs are averaged per signal type, and the
+three averages are averaged again. This is the overall average
+$\overline{e}(\lambda,\delta)$ of Section~\ref{subsec:tuning}, and the
+best pair is the one with the smallest value. If several noise levels
+or outlier scenarios are used for tuning, the per-type averages are
+also averaged over them. The real readings $\mathbf{y}$ are never used
+here.
+
+Scoring is expensive: one pair means running the method on
+$3\times300=900$ datasets, at about $20$ IRLS rounds each, so roughly
+$18{,}000$ small solves
+(Section~\ref{subsubsec:huber_algorithm}). We therefore cannot try
+every possible pair. Instead, the search works like zooming in on a
+map: first a rough look at a wide area, then closer and closer looks
+around the best spot.
+
+\paragraph{The values we try first.}
+The first, coarse grid is every combination of
+\begin{equation*}
+    \lambda\in\{0.03,\,0.1,\,0.3,\,1,\,3,\,10\},\qquad
+    \delta\in\{0.5\sigma,\,\sigma,\,1.345\sigma,\,2\sigma,\,
+    \text{huge}\},
+\end{equation*}
+with $\sigma=0.7$, the middle noise level of the simulator
+(Section~\ref{subsec:noise_outliers}). That is $6\times5=30$ pairs.
+\begin{itemize}[nosep]
+    \item \textbf{The $\lambda$ list} is the one used by the
+    Laplacian-based method
+    (Section~\ref{subsubsec:laplacian_hyperparameters}), so the results
+    of the two methods can be compared.
+    \item \textbf{$\delta$ is measured in units of the noise level.}
+    $\delta$ decides when a residual counts as ``too large to be
+    noise'', so it only makes sense relative to the size of the noise.
+    The value $1.345\sigma$ is the classical choice for the Huber
+    penalty~\cite[Sec.~2.2]{fox2018robust}; the other values are
+    placed around it.
+    % TODO (next): why delta around 1.345 sigma, the Gaussian coverage
+    % and efficiency table, and the caveat for graph residuals.
+    \item \textbf{A huge $\delta$} makes every weight $1$, so that
+    column is the plain Laplacian method. The baseline therefore comes
+    for free in the same table.
+    \item \textbf{Ratios, not equal steps.} Both knobs act by
+    multiplication: going from $\lambda=0.1$ to $0.3$ changes the
+    result about as much as going from $1$ to $3$
+    (Section~\ref{subsubsec:laplacian_hyperparameters}), and $\delta$
+    is a multiple of $\sigma$. So neighbouring values differ by a
+    roughly constant factor, about $10/3$ for $\lambda$ and about
+    $1.49$ for $\delta$, which means the grid is evenly spaced on a
+    logarithmic scale.
+\end{itemize}
+
+\paragraph{Zooming in: the coarse-to-fine search.}
+The coarse grid is stage~0. After it, the search repeats the following:
+\begin{itemize}[nosep]
+    \item \textbf{Stages $1,2,\ldots$, the fine grids.} Around the best
+    pair so far, $(\lambda^*,\delta^*)$, score a $5\times5$ grid
+    \begin{equation*}
+        \lambda^*q_\lambda^{k},\quad \delta^*q_\delta^{k},
+        \qquad k=-2,-1,0,1,2,
+    \end{equation*}
+    where $q$ is the ratio between neighbouring values. Each stage
+    uses the square root of the previous ratio, so the grid gets finer
+    every time: stage~1 uses $q_\lambda=\sqrt{10/3}\approx1.83$ and
+    $q_\delta=\sqrt{1.49}\approx1.22$, stage~2 uses
+    $\sqrt{1.83}\approx1.35$ and $\sqrt{1.22}\approx1.10$, and so on.
+    If the huge $\delta$ is the best so far, only $\lambda$ is refined.
+    \item \textbf{Never score a pair twice.} Every score is remembered.
+    For example, the centre of each fine grid is the current best pair,
+    which is already known.
+    \item \textbf{After each stage}, the best pair is the best among
+    \emph{all} pairs scored so far, and the improvement is how much
+    its $\overline{e}$ dropped in this stage.
+    \item \textbf{Stop} when two stages in a row each improve by less
+    than $10^{-3}$, or after $5$ fine stages. One quiet stage is not
+    enough, because the next, finer grid can still find a better pair.
+    \item \textbf{Output:} the best pair, $\boldsymbol{\theta}^*=
+    (\lambda^*,\delta^*)$. This is the selection rule
+    $\boldsymbol{\theta}^*=\argmin_{\boldsymbol{\theta}\in\Theta}
+    \overline{e}(\boldsymbol{\theta})$ of Section~\ref{subsec:tuning},
+    where $\Theta$ is the set of pairs the search has tried.
+\end{itemize}
+Algorithm~\ref{alg:huber_tuning} gives the same steps as pseudocode.
+
+\begin{algorithm}[!htbp]
+    \caption{Choosing $\lambda$ and $\delta$ by coarse-to-fine search}
+    \label{alg:huber_tuning}
+    \begin{algorithmic}[1]
+        \Require coarse lists $\Lambda_0$ and $\Delta_0$, the score
+        $\overline{e}(\lambda,\delta)$ on the tuning datasets, minimum
+        improvement $\varepsilon=10^{-3}$, patience $p=2$, at most
+        $S=5$ fine stages
+        \State Score every pair in $\Lambda_0\times\Delta_0$
+        \State $(\lambda^*,\delta^*)\gets$ the best pair scored so far
+        \State $q_\lambda,q_\delta\gets$ the typical ratios between
+        neighbouring values of $\Lambda_0$ and $\Delta_0$
+        \State $\mathit{quiet}\gets 0$
+        \For{$s=1,2,\ldots,S$}
+            \State $q_\lambda\gets\sqrt{q_\lambda}$,\quad
+            $q_\delta\gets\sqrt{q_\delta}$
+            \State $\Lambda_s\gets\{\lambda^*q_\lambda^{k}\}_{k=-2}^{2}$,\quad
+            $\Delta_s\gets\{\delta^*q_\delta^{k}\}_{k=-2}^{2}$
+            (only $\{\delta^*\}$ if $\delta^*$ is huge)
+            \State $e_{\text{old}}\gets\overline{e}(\lambda^*,\delta^*)$
+            \State Score every pair in $\Lambda_s\times\Delta_s$ that
+            has not been scored before
+            \State $(\lambda^*,\delta^*)\gets$ the best pair scored so far
+            \State $\mathit{quiet}\gets\mathit{quiet}+1$ if
+            $e_{\text{old}}-\overline{e}(\lambda^*,\delta^*)<\varepsilon$,
+            else $\mathit{quiet}\gets 0$
+            \If{$\mathit{quiet}=p$} \textbf{break} \EndIf
+        \EndFor
+        \State \Return $\boldsymbol{\theta}^*=(\lambda^*,\delta^*)$
+    \end{algorithmic}
+\end{algorithm}
+
+Two remarks on this search:
+\begin{itemize}[nosep]
+    \item \textbf{Cost.} The coarse grid has $30$ pairs, and each fine
+    stage adds at most $24$ new ones, so the whole search scores at
+    most $30+5\cdot24=150$ pairs, that is, at most about $2.7$ million
+    small solves. This is why the inner loop has to be cheap and needs
+    a clear stop rule (Section~\ref{subsubsec:huber_algorithm}).
+    \item \textbf{The chosen pair looks slightly too good on the tuning
+    data.} The search picks the best of many tries on the same
+    datasets, so part of the winner's low score is luck. Its score on
+    the tuning datasets is therefore a little too optimistic. This is
+    why the methods are compared on separate datasets that played no
+    part in the tuning (Section~\ref{subsec:tuning}).
+\end{itemize}
+
+% TODO (next): situations used for tuning, coarse-grid table,
+% stages table, chosen knobs and their stability, comparison with the
+% Laplacian baseline (lambda = 0.5).
+
 
 % ==================================================================
 \subsubsection{Convergence Analysis}
