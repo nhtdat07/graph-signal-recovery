@@ -1,13 +1,527 @@
 \subsection{Outlier-Aware Graph Signal Recovery}
+\label{subsec:outlier_aware}
+
+The Laplacian-based method reduces measurement noise by encouraging neighboring
+vertices to have similar estimated values. However, its squared data fidelity term
+is sensitive to outliers because the influence of an observation increases
+quadratically with its residual. A single abnormal observation may therefore
+affect not only its own estimate but also the estimates of its neighboring
+vertices through graph regularization.
+
+To address this issue, we propose an outlier-aware recovery method that
+identifies potentially corrupted observations before performing graph-based
+smoothing. Instead of treating every observation equally, the method assigns
+a lower confidence weight to detected outliers. The resulting recovery
+procedure combines local statistical detection with weighted Laplacian
+regularization.
+
+The method consists of three main stages:
+\begin{enumerate}
+    \item Estimate the expected value at each vertex using the weighted median
+    of its neighbors' observations.
+    \item Detect potential outliers by comparing each observation with its
+    neighborhood estimate using a robust statistical threshold.
+    \item Reduce the influence of detected outliers and recover the signal
+    through a weighted Laplacian optimization problem.
+\end{enumerate}
+
 
 \subsubsection{Outlier Detection Strategy}
+\label{subsubsec:outlier_detection}
+
+\paragraph{Neighborhood-based reference estimation.}
+
+The main idea is that a vertex whose observation differs significantly from
+the values of its neighbors may contain an abnormal measurement. Let
+$\mathcal{N}(i)$ denote the set of neighbors of vertex $i$. We estimate the
+reference value of vertex $i$ using the weighted median of its neighbors:
+
+\[
+m_i =
+\operatorname{WeightedMedian}
+\left(
+    \{y_j : j \in \mathcal{N}(i)\},
+    \{W_{ij}t_j : j \in \mathcal{N}(i)\}
+\right),
+\]
+
+where $W_{ij}$ is the edge weight between vertices $i$ and $j$, and $t_j$
+represents the confidence assigned to the observation at vertex $j$.
+
+The weighted median is selected instead of the weighted mean because it is
+less sensitive to extreme neighboring observations. In particular, a single
+large observation is less likely to shift the neighborhood reference
+substantially.
+
+For a collection of values $v_1,\ldots,v_q$ with positive weights
+$a_1,\ldots,a_q$, the weighted median is defined as the value corresponding
+to the first cumulative weight that reaches at least half of the total
+weight. Formally, after sorting the values in ascending order,
+
+\[
+v_{(1)} \leq v_{(2)} \leq \cdots \leq v_{(q)},
+\]
+
+the weighted median is
+
+\[
+\operatorname{WeightedMedian}(v,a)
+=
+v_{(r)},
+\]
+
+where
+
+\[
+r =
+\min \left\{
+s :
+\sum_{\ell=1}^{s} a_{(\ell)}
+\geq
+\frac{1}{2}\sum_{\ell=1}^{q}a_{(\ell)}
+\right\}.
+\]
+
+In the first detection round, all vertices initially have confidence
+$t_j=1$. In subsequent rounds, the confidence values from the preceding
+round are used when calculating neighborhood medians.
+
+\paragraph{Residual calculation.}
+
+The difference between the original observation and its neighborhood
+reference is defined as
+
+\[
+r_i = y_i-m_i.
+\]
+
+A large absolute residual indicates that the observation at vertex $i$
+disagrees with its local graph neighborhood.
+
+However, a fixed residual threshold is difficult to apply because the
+magnitude of ordinary measurement noise may vary between datasets.
+Therefore, the method estimates a robust global scale using the median
+absolute deviation (MAD):
+
+\[
+\operatorname{MAD}(r)
+=
+\operatorname{median}_{i}
+\left(
+    |r_i-\operatorname{median}(r)|
+\right).
+\]
+
+The scale estimate is
+
+\[
+s =
+\max\left(
+    1.4826\,\operatorname{MAD}(r),
+    10^{-6}
+\right).
+\]
+
+The factor $1.4826$ is a conventional consistency factor for estimating
+the standard deviation under Gaussian noise. The small positive lower
+bound prevents numerical instability when the MAD is zero.
+
+\paragraph{Outlier classification.}
+
+Not every large residual is necessarily an outlier. A vertex with very few
+neighbors may have an unreliable neighborhood reference. To reduce
+potential false detections, the method also considers the number of
+neighbors of each vertex.
+
+Let the unweighted degree be
+
+\[
+d_i^{\mathrm{deg}}
+=
+|\mathcal{N}(i)|
+=
+\sum_{j=0}^{n-1}\mathbf{1}[W_{ij}>0].
+\]
+
+A vertex is classified as an outlier when both conditions hold:
+
+\[
+|r_i|>ks
+\]
+
+and
+
+\[
+d_i^{\mathrm{deg}}\geq d_{\min},
+\]
+
+where $k$ is the detection threshold parameter and $d_{\min}$ is the
+minimum degree required for reliable neighborhood-based detection.
+
+The resulting binary outlier indicator is
+
+\[
+z_i =
+\begin{cases}
+1, & |r_i|>ks
+\text{ and }d_i^{\mathrm{deg}}\geq d_{\min},\\
+0, & \text{otherwise}.
+\end{cases}
+\]
+
+A larger value of $k$ makes the detector more conservative, whereas a
+smaller value increases its sensitivity to abnormal observations.
+
 
 \subsubsection{Mathematical Formulation}
+\label{subsubsec:outlier_formulation}
+
+After detecting potential outliers, the method assigns a confidence
+weight to each observation. Let $t_i\in(0,1]$ denote the confidence
+weight of vertex $i$. A value close to one means that the observation
+is trusted, while a smaller value reduces its influence during signal
+recovery.
+
+\paragraph{Soft confidence assignment.}
+
+Instead of completely discarding a detected observation, the proposed
+method uses a soft weighting strategy. The confidence weight is defined
+as
+
+\[
+t_i =
+\begin{cases}
+1, & z_i=0,\\[4pt]
+\displaystyle
+\max\left(
+    \frac{ks}{|r_i|},
+    a_{\min}
+\right), & z_i=1,
+\end{cases}
+\]
+
+where $a_{\min}>0$ is the minimum permitted confidence weight.
+
+Consequently, observations with larger residuals receive smaller
+confidence weights. The lower bound prevents the method from completely
+removing an observation from the data fidelity term.
+
+The confidence weights can be represented by a diagonal matrix:
+
+\[
+T=\operatorname{diag}(t_0,t_1,\ldots,t_{n-1}).
+\]
+
+\paragraph{Weighted Laplacian recovery.}
+
+The final estimate is obtained by minimizing the following objective:
+
+\[
+J_E(x)
+=
+\sum_{i=0}^{n-1}t_i(x_i-y_i)^2
++
+\lambda x^\top Lx,
+\]
+
+where $L=D-W$ is the combinatorial graph Laplacian and $\lambda\geq0$
+controls the strength of graph regularization.
+
+The first term measures the disagreement between the recovered signal
+and the observed signal. Unlike ordinary Laplacian recovery, each
+observation is weighted according to its estimated reliability.
+
+The second term encourages neighboring vertices to have similar
+estimated values:
+
+\[
+x^\top Lx
+=
+\sum_{(i,j)\in E}W_{ij}(x_i-x_j)^2.
+\]
+
+Using matrix notation, the objective becomes
+
+\[
+J_E(x)
+=
+(x-y)^\top T(x-y)
++
+\lambda x^\top Lx.
+\]
+
+Taking the gradient with respect to $x$ gives
+
+\[
+\nabla J_E(x)
+=
+2T(x-y)+2\lambda Lx.
+\]
+
+At the minimizer, the gradient is zero:
+
+\[
+T(x-y)+\lambda Lx=0.
+\]
+
+Rearranging,
+
+\[
+(T+\lambda L)x=Ty.
+\]
+
+Therefore, the recovered signal is obtained by solving the
+linear system
+
+\[
+\boxed{
+\hat{x}=(T+\lambda L)^{-1}Ty.
+}
+\]
+
+In implementation, the linear system is solved directly rather than
+explicitly computing the matrix inverse.
+
+Since $T$ has strictly positive diagonal entries and $L$ is positive
+semidefinite, the matrix $T+\lambda L$ is positive definite for
+$\lambda\geq0$. Thus, the objective is strictly convex and has a
+unique global minimizer.
+
 
 \subsubsection{Signal Recovery Procedure}
+\label{subsubsec:outlier_recovery}
+
+The complete method combines neighborhood-based detection and weighted
+Laplacian smoothing. The detection process is performed for a fixed
+number of rounds before solving the final recovery problem.
+
+Let $R$ denote the number of detection rounds. Initially,
+
+\[
+t_i^{(0)}=1,\qquad y_i^{(0)}=y_i.
+\]
+
+At each round $q$, the method performs the following operations:
+
+\begin{enumerate}
+    \item Calculate the weighted neighborhood median $m_i^{(q)}$
+    using the current confidence weights and working observations.
+
+    \item Calculate the residual relative to the original observation:
+
+    \[
+    r_i^{(q)}=y_i-m_i^{(q)}.
+    \]
+
+    \item Estimate the robust scale $s^{(q)}$ using the MAD of the
+    residual vector.
+
+    \item Detect outliers using the threshold $ks^{(q)}$ and the
+    minimum-degree condition.
+
+    \item Recalculate the confidence weights. Non-outlier observations
+    retain weight one, while detected outliers receive reduced weights
+    according to the soft weighting rule.
+\end{enumerate}
+
+After the final detection round, the method constructs the diagonal
+confidence matrix $T$ and solves
+
+\[
+(T+\lambda L)\hat{x}=Ty.
+\]
+
+In the current implementation, the selected recovery configuration
+uses the soft weighting strategy. The number of detection rounds
+controls how many times the neighborhood-based outlier classification
+is updated; the reconstruction linear system is solved once after
+these rounds.
+
+\paragraph{Algorithm.}
+
+Algorithm~\ref{alg:outlier_aware} summarizes the proposed procedure.
+
+\begin{algorithm}[H]
+\caption{Outlier-Aware Graph Signal Recovery}
+\label{alg:outlier_aware}
+\begin{algorithmic}[1]
+\Require Graph $G$, observed signal $y$, regularization parameter
+$\lambda$, detection threshold $k$, number of rounds $R$,
+minimum degree $d_{\min}$, minimum confidence $a_{\min}$
+\Ensure Recovered signal $\hat{x}$
+
+\State Construct weighted adjacency matrix $W$ from $G$
+\State Compute graph Laplacian $L=D-W$
+\State Initialize confidence weights $t_i\leftarrow 1$
+\State Initialize working observations $y_{\mathrm{now}}\leftarrow y$
+
+\For{$q=1,\ldots,R$}
+    \State Compute weighted neighborhood medians $m_i$
+    \State Calculate residuals $r_i\leftarrow y_i-m_i$
+    \State Estimate robust scale $s$ using MAD
+    \State Detect outliers using $|r_i|>ks$ and $d_i^{\mathrm{deg}}\geq d_{\min}$
+    \State Compute soft confidence weights for detected outliers
+    \State Reset non-outlier confidence weights to $1$
+\EndFor
+
+\State Construct $T=\operatorname{diag}(t_0,\ldots,t_{n-1})$
+\State Solve $(T+\lambda L)\hat{x}=Ty$
+\Return $\hat{x}$
+\end{algorithmic}
+\end{algorithm}
+
 
 \subsubsection{Hyperparameter Configuration}
+\label{subsubsec:outlier_hyperparameters}
+
+The proposed method contains several parameters that control outlier
+detection and signal recovery.
+
+\begin{itemize}
+    \item $\lambda$: Controls the trade-off between observation fidelity
+    and graph smoothness. A larger value produces stronger smoothing.
+
+    \item $k$: Determines the residual threshold for outlier detection.
+    Increasing $k$ reduces the number of observations classified as
+    outliers.
+
+    \item $R$: Specifies the number of detection rounds. Additional
+    rounds allow confidence weights to influence subsequent neighborhood
+    median calculations.
+
+    \item $d_{\min}$: Specifies the minimum vertex degree required for
+    outlier detection. This avoids relying on neighborhood estimates
+    based on too few connected vertices.
+
+    \item $a_{\min}$: Defines the minimum confidence assigned to a
+    detected outlier. It prevents an observation from being completely
+    discarded.
+
+    \item $d_{\mathrm{hybrid}}$: A degree threshold used by the optional
+    hybrid weighting configuration. It is not required by the selected
+    soft weighting configuration.
+\end{itemize}
+
+The parameters $\lambda$ and $k$ are selected through a grid search
+using the shared synthetic evaluation framework. The remaining
+parameters are fixed during this search to isolate the effects of
+regularization strength and detection sensitivity.
+
+The candidate values of $\lambda$ and $k$ are evaluated using the
+average RMSE across the three simulator signal families: gradient,
+regional, and localized event signals. The selected configuration is
+the one that achieves the smallest average RMSE on the tuning datasets.
+
+The final parameter values are reported together with the experimental
+results to ensure reproducibility.
+
 
 \subsubsection{Algorithm and Implementation}
+\label{subsubsec:outlier_implementation}
+
+The method is implemented using Python, NetworkX, and NumPy. The
+input graph is converted into a weighted adjacency matrix using the
+vertex ordering provided by the simulator. The Laplacian matrix is
+then constructed as
+
+\[
+L=\operatorname{diag}(W\mathbf{1})-W.
+\]
+
+The implementation consists of four main functions:
+
+\begin{itemize}
+    \item \texttt{weighted\_median}: Computes the weighted median of
+    neighboring observations.
+
+    \item \texttt{neighbors\_median}: Calculates a local reference
+    value for every vertex using its neighbors and their confidence
+    weights.
+
+    \item \texttt{detect\_outliers}: Computes residuals, estimates
+    the MAD-based scale, and identifies potential outliers subject
+    to the minimum-degree condition.
+
+    \item \texttt{solve\_E}: Coordinates the detection rounds,
+    constructs the confidence matrix, and solves the final weighted
+    Laplacian system.
+\end{itemize}
+
+The solver receives the graph and observed signal and returns a
+recovered signal vector with the same dimension as the input.
+
+For numerical stability, the implementation uses a small positive
+lower bound for both the robust scale and the confidence weights.
+The final estimate is obtained using a linear-system solver rather
+than an explicit matrix inverse.
+
 
 \subsubsection{Advantages and Limitations}
+\label{subsubsec:outlier_advantages_limitations}
+
+\paragraph{Advantages.}
+
+\begin{itemize}
+    \item \textbf{Resistance to abnormal observations.}
+    Detected outliers receive lower confidence weights, reducing their
+    influence on the recovered signal.
+
+    \item \textbf{Local graph information.}
+    The detection procedure uses neighboring vertices rather than
+    relying exclusively on the global distribution of observations.
+
+    \item \textbf{Robust neighborhood estimation.}
+    The weighted median is less sensitive to extreme neighboring
+    observations than the weighted mean.
+
+    \item \textbf{Convex recovery problem.}
+    Once the confidence weights are determined, the final optimization
+    problem is strictly convex and can be solved through a linear system.
+
+    \item \textbf{Flexible confidence assignment.}
+    Soft weighting reduces the influence of suspicious observations
+    without completely discarding their information.
+\end{itemize}
+
+\paragraph{Limitations.}
+
+\begin{itemize}
+    \item \textbf{Dependence on neighborhood consistency.}
+    The method assumes that strongly connected vertices generally
+    provide useful information about one another. A genuine localized
+    event or sharp regional transition may therefore be mistaken for
+    an outlier.
+
+    \item \textbf{Global scale estimation.}
+    The MAD threshold is estimated from the residuals of all vertices.
+    If the graph contains several distinct signal regions, the global
+    residual distribution may not accurately represent the local
+    variation of every region.
+
+    \item \textbf{Possible false detections.}
+    A legitimate observation that differs substantially from its
+    neighbors may be assigned a lower confidence weight even when
+    it represents a meaningful signal feature.
+
+    \item \textbf{Parameter sensitivity.}
+    The detection threshold $k$ and regularization parameter
+    $\lambda$ affect the balance between outlier suppression and
+    preservation of the underlying signal. Poor parameter choices
+    may lead to under-detection or excessive smoothing.
+
+    \item \textbf{Detection is not guaranteed to identify the true
+    corruption locations.}
+    A low reconstruction RMSE does not necessarily imply that every
+    corrupted vertex has been correctly classified. Detection quality
+    should therefore be evaluated separately when the true outlier
+    locations are available.
+\end{itemize}
+
+Overall, the proposed method provides a practical combination of
+robust local statistics and graph-based regularization. Its main
+strength is reducing the influence of suspicious observations while
+retaining the structural information encoded by the graph. However,
+its effectiveness depends on the compatibility between the
+neighborhood-consistency assumption and the underlying signal
+structure.
+```
