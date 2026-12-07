@@ -1,0 +1,240 @@
+\subsection{Graph Total Variation Regularization (P4)}
+\label{subsec:gtvr_method}
+
+Graph total variation regularization (GTVR) estimates the clean
+signal by balancing fidelity to the readings with agreement between
+each vertex and its weighted neighborhood average. The method uses the
+quadratic graph-shift formulation of
+Chen et al.~\cite[Sec.~IV, Eq.~(27)]{chen2015variation}.
+
+\subsubsection{Mathematical Formulation}
+\label{subsubsec:gtvr_formulation}
+
+The assigned graph is undirected and connected, its edge weights are
+positive, and all $n$ vertices have readings. We assume that the clean
+signal at a vertex is usually close to the weighted average of its
+neighbors. Squared fidelity models ordinary measurement noise and gives
+larger residuals a stronger pull on the estimate.
+
+Using $W$ and $D$ from Section~\ref{sec:mathematical_background}, define
+the graph shift $A=D^{-1}W$ and the difference operator $B=I-A$. Since
+$d_i>0$, $A$ is well defined and
+$(A\mathbf{x})_i=\sum_j(W_{ij}/d_i)x_j$. The squared deviation from
+these neighborhood averages is
+\begin{align}
+    S_2(\mathbf{x})
+    &= \norm{B\mathbf{x}}_2^2
+     = \sum_{i=0}^{n-1}
+        \left(x_i-\sum_{j=0}^{n-1}\frac{W_{ij}}{d_i}x_j\right)^2 \notag\\
+    &= \mathbf{x}^{\top}H\mathbf{x},
+    \qquad H=B^{\top}B.
+    \label{eq:gtvr_penalty}
+\end{align}
+In this formulation, total variation refers to the squared
+graph-shift differences~\cite[Sec.~II, Eq.~(4)]{chen2015variation}.
+The edgewise $\ell_1$ total variation introduced in
+Section~\ref{sec:mathematical_background} sums absolute differences
+across individual edges. In~\eqref{eq:gtvr_penalty}, the signed
+differences are averaged before squaring, so differences of opposite
+signs can cancel at a vertex. With the combinatorial Laplacian $L=D-W$,
+$B=D^{-1}L$ and $H=LD^{-2}L$.
+
+The objective implemented in the group notebook is
+\begin{equation}
+    \xhat
+    = \argmin_{\mathbf{x}\in\R^n} J_\alpha(\mathbf{x}),
+    \qquad
+    J_\alpha(\mathbf{x})
+    = \frac12\norm{\mathbf{x}-\mathbf{y}}_2^2
+      + \frac{\alpha}{2}\,\mathbf{x}^{\top}H\mathbf{x},
+    \quad \alpha\geq0.
+    \label{eq:gtvr_objective}
+\end{equation}
+The first term keeps the recovered signal close to the observations.
+The second encourages agreement with the graph, with $\alpha$
+controlling the strength of smoothing. At $\alpha=0$, the solution is
+$\xhat=\mathbf{y}$.
+
+\subsubsection{Optimization Strategy}
+\label{subsubsec:gtvr_optimization}
+
+\begin{proposition}[Unique global minimizer]
+For each $\alpha\geq0$, the estimate in~\eqref{eq:gtvr_objective}
+is the unique solution of
+\begin{equation}
+    (I+\alpha H)\xhat=\mathbf{y}.
+    \label{eq:gtvr_system}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+By construction, $H$ is symmetric and
+$\mathbf{v}^{\top}H\mathbf{v}=\norm{B\mathbf{v}}_2^2\geq0$.
+Differentiating~\eqref{eq:gtvr_objective} gives
+\[
+    \nabla J_\alpha(\mathbf{x})=\mathbf{x}-\mathbf{y}+\alpha H\mathbf{x},
+    \qquad \nabla^2 J_\alpha(\mathbf{x})=I+\alpha H.
+\]
+For every $\mathbf{v}\neq\mathbf{0}$ the Hessian has quadratic form
+$\norm{\mathbf{v}}_2^2+\alpha\norm{B\mathbf{v}}_2^2>0$.
+It is therefore positive definite. The zero-gradient equation
+\eqref{eq:gtvr_system} has one solution, which is the global minimizer
+of the strictly convex quadratic.
+\end{proof}
+
+\begin{proposition}[Constant signals and mean preservation]
+For a connected graph, $\ker H=\operatorname{span}\{\mathbf{1}\}$.
+The GTVR estimate preserves the arithmetic mean of the observations
+and shifts by $c\mathbf{1}$ when the readings shift by $c\mathbf{1}$.
+\end{proposition}
+
+\begin{proof}
+From $B=D^{-1}L$ and the invertibility of $D$,
+$\ker B=\ker L=\operatorname{span}\{\mathbf{1}\}$.
+The identity $\mathbf{v}^{\top}H\mathbf{v}=\norm{B\mathbf{v}}_2^2$
+gives $\ker H=\ker B$. Thus $H\mathbf{1}=\mathbf{0}$ and,
+by symmetry, $\mathbf{1}^{\top}H=\mathbf{0}^{\top}$. Left multiplication
+of~\eqref{eq:gtvr_system} by $\mathbf{1}^{\top}$ yields
+$\mathbf{1}^{\top}\xhat=\mathbf{1}^{\top}\mathbf{y}$.
+Also, $(I+\alpha H)c\mathbf{1}=c\mathbf{1}$, so adding
+$c\mathbf{1}$ to both the solution and the readings satisfies
+the shifted system.
+\end{proof}
+
+In an orthonormal eigenbasis of $H$, a component with eigenvalue
+$\mu$ is multiplied by $(1+\alpha\mu)^{-1}$. Larger $\mu$ corresponds
+to a larger squared graph-shift deviation per unit energy.
+Increasing $\alpha$ therefore attenuates the nonconstant components
+and drives the estimate toward $\bar{y}\mathbf{1}$.
+
+\subsubsection{Algorithm and Implementation}
+\label{subsubsec:gtvr_algorithm}
+
+Algorithm~\ref{alg:gtvr} summarizes the serving function
+\ident{solve_gtvr(G, y, alpha=None)} in Section VII of the group notebook.
+The function reads $\alpha$ from \ident{P4_TRAINED} when the
+parameter is omitted or set to \ident{None}.
+\ident{p4_graph_penalty} builds $H$ from the supplied graph in vertex ID
+order, using NetworkX and NumPy. The solver checks that $\alpha$ is
+finite and nonnegative and that each weighted degree is positive.
+It calls \ident{np.linalg.solve} once on the system
+\eqref{eq:gtvr_system} and returns one estimate per vertex.
+The operation is deterministic and leaves both input arguments intact.
+
+\begin{algorithm}[H]
+    \caption{Graph total variation regularization (GTVR)}
+    \label{alg:gtvr}
+    \begin{algorithmic}[1]
+        \Require Graph $G$, readings $\mathbf{y}$, parameter $\alpha\geq0$
+        \Ensure Recovered signal $\xhat$
+        \State Construct $W$ in the order $0,1,\ldots,n-1$
+        \State Compute $D=\operatorname{diag}(W\mathbf{1})$
+        \State Form $B=I-D^{-1}W$ and $H=B^\top B$
+        \State Solve $(I+\alpha H)\xhat=\mathbf{y}$
+        \State \Return $\xhat$
+    \end{algorithmic}
+\end{algorithm}
+
+The dense implementation takes $O(n^3)$ time to form the Gram
+matrix and solve the system, and $O(n^2)$ storage. The assigned graph
+requires only a $32\times32$ system.
+
+\subsubsection{Hyperparameter Configuration}
+\label{subsubsec:gtvr_hyperparameters}
+
+The training cell \ident{p4_train} follows the main-case protocol of
+Section~\ref{subsec:tuning}. Each candidate is scored on the same
+\texttt{tuning} datasets with middle noise ($\sigma=0.7$), O1 outliers
+and 300 trials per signal family. The score is the mean RMSE across
+the gradient, regional and localized event families, as defined
+in~\eqref{eq:overall_rmse}.
+
+The search starts with $\alpha\in\{0.5,2,6\}$. At each refinement it
+tests five values centered at the current best on a logarithmic scale,
+using an initial log step of $\tfrac12\log(2/0.5)$. The step is halved
+after each refinement. The search stops after two consecutive gains
+below $0.001$ in mean RMSE or after six refinements. The notebook tries
+rounding the best value to one and then two significant digits. It
+accepts the first rounded value whose RMSE increase is within one
+paired standard error or below $0.001$.
+
+The coarse minimum was at $\alpha=2$ (mean RMSE $0.544527$). The
+refined minimum was at $\alpha=3.08442$ (mean RMSE $0.538837$).
+Rounding to $\alpha=3.0$ increased mean RMSE by about
+$3.45\times10^{-6}$, within the paired standard error of
+$5.05\times10^{-5}$. The delivered configuration stores
+$\alpha=3.0$ in \ident{P4_TRAINED}. The team uses this value in all
+scenarios and reserves the \texttt{reporting} seeds for the joint
+evaluation.
+
+\subsubsection{Convergence Analysis}
+\label{subsubsec:gtvr_convergence}
+
+\paragraph{Numerical verification.}
+The serving function uses a direct solve. In the assigned case the
+notebook checks that all 32 estimates are finite, that their mean
+matches the observations, and that the infinity norm of the system
+residual $(I+\alpha H)\xhat-\mathbf{y}$ is below $10^{-8}$.
+At $\alpha=3.0$ the residual norm was approximately
+$4.1\times10^{-14}$ and the mean was $21.5719$ before and after
+recovery. The notebook plots the readings and estimates using the
+same vertex positions and color scale.
+
+\paragraph{Hide-and-predict.}
+Let $P_i$ be the diagonal observation mask with a zero at the hidden
+vertex $i$ and ones elsewhere. With $\alpha>0$, the exact masked
+GTVR solution satisfies
+\begin{equation}
+    (P_i+\alpha H)\xhat=P_i\mathbf{y}.
+    \label{eq:gtvr_masked_system}
+\end{equation}
+The matrix is positive definite. Indeed,
+$\mathbf{v}^{\top}(P_i+\alpha H)\mathbf{v}
+=\norm{P_i\mathbf{v}}_2^2+\alpha\norm{B\mathbf{v}}_2^2$
+can vanish only for a constant $\mathbf{v}$ that vanishes on the
+observed vertices, hence only for $\mathbf{v}=\mathbf{0}$.
+
+The team applies the iteration of Section~\ref{subsec:hide_predict}.
+Write $F_\alpha=(I+\alpha H)^{-1}$ and let $\mathbf{u}_i$ be the $i$th
+coordinate vector. If $z$ is the current replacement for the hidden
+reading, the next replacement is
+\[
+    z_{\mathrm{next}}
+    =\bigl(F_\alpha P_i\mathbf{y}\bigr)_i
+     + (F_\alpha)_{ii}z.
+\]
+The eigenvalues of $F_\alpha$ lie in $(0,1]$, with eigenvalue $1$
+only in the constant direction. As $\mathbf{u}_i$ is nonconstant,
+$0<\mathbf{u}_i^\top F_\alpha\mathbf{u}_i=(F_\alpha)_{ii}<1$,
+so this scalar iteration converges. At its fixed point the
+replacement equals $\widehat{x}_i$. Substituting the input
+$P_i\mathbf{y}+\mathbf{u}_i\widehat{x}_i$
+into~\eqref{eq:gtvr_system} gives~\eqref{eq:gtvr_masked_system}.
+On the assigned graph all 32 predictions settled under the team's
+tolerance. Their median absolute prediction error on the hidden
+readings was $0.6436$, compared with $0.6747$ for the weighted
+neighbor-average reference.
+
+\subsubsection{Advantages and Limitations}
+\label{subsubsec:gtvr_limitations}
+
+\begin{itemize}[nosep]
+    \item \textbf{Simple and reproducible.}
+    GTVR needs one smoothing parameter and one linear solve per signal.
+    Degree normalization gives each vertex a weighted neighborhood
+    average, and constant signal levels are preserved.
+    \item \textbf{Sensitivity to outliers.}
+    The squared data term has an unbounded derivative. Because
+    $\xhat=F_\alpha\mathbf{y}$ is linear, a disturbance of size $c$
+    at vertex $i$ changes the estimate by $cF_\alpha\mathbf{u}_i$.
+    Large disturbances can therefore affect several vertices.
+    \item \textbf{Bias at sharp transitions.}
+    A true regional boundary or localized event can cause a large
+    deviation from the neighborhood average and be attenuated by the
+    regularizer. On the tuning main case, the RMSE was $0.449$ for
+    gradient signals and $0.629$ for regional signals.
+    \item \textbf{Dependence on graph and noise assumptions.}
+    The chosen $\alpha$ reflects the simulated noise and signal families.
+    The actual ground truth is unavailable, and hide-and-predict
+    measures agreement with the held-out readings.
+\end{itemize}
