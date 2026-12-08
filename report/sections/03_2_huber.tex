@@ -1252,7 +1252,208 @@ Two remarks on this search:
 \label{subsubsec:huber_convergence}
 % ==================================================================
 
+On the chain of Table~\ref{tab:irls_trace}, the objective went down in
+every round and the loop settled at the answer. Here we explain why this
+always happens, and then check it on many datasets.
+
+\paragraph{Each round swaps Huber for a parabola.}
+Using the weight $\omega=\omega(r_0)$ for a sensor with current residual
+$r_0$ is the same as replacing its Huber penalty by the parabola
+\begin{equation}
+    q(r)=\omega\,r^2+c,
+    \label{eq:huber_parabola}
+\end{equation}
+where the constant $c$ is chosen so that $q$ touches the Huber curve at
+$r_0$ ($c=0$ if $\abs{r_0}\leq\delta$, else $c=\delta\abs{r_0}-\delta^2$).
+Figure~\ref{fig:majorizer} shows the key fact: this parabola is
+\emph{never below} the Huber curve, and it \emph{touches} it at $\pm r_0$.
+(A short check when $\abs{r_0}>\delta$: for $\abs{r}>\delta$,
+$q(r)-\varphi_\delta(r)=\frac{\delta}{\abs{r_0}}(\abs{r}-\abs{r_0})^2\geq0$,
+and inside $\delta$ the gap is at least as big as at $\abs{r}=\delta$.)
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[x=1.1cm,y=0.42cm]
+        \draw[->] (-4.3,0) -- (4.5,0) node[below left] {residual $r$};
+        \draw[->] (0,0) -- (0,9.2);
+        % parabola q(r) = 0.4 r^2 + 1.5
+        \draw[red!70!black,thick,dashed,domain=-4:4,samples=60]
+            plot (\x,{0.4*\x*\x+1.5});
+        \node[red!70!black] at (-2.4,6.6) {$q(r)$};
+        % Huber penalty, delta = 1
+        \draw[blue!70!black,very thick,domain=-1:1,samples=40]
+            plot (\x,{\x*\x});
+        \draw[blue!70!black,very thick] (1,1) -- (4.2,7.4);
+        \draw[blue!70!black,very thick] (-1,1) -- (-4.2,7.4);
+        \node[blue!70!black,right] at (3.2,4.6) {$\varphi_\delta(r)$};
+        % touching points
+        \fill (2.5,4) circle (2pt);
+        \fill (-2.5,4) circle (2pt);
+        \draw[dotted] (2.5,0) -- (2.5,4);
+        \draw[dotted] (-2.5,0) -- (-2.5,4);
+        \node[below] at (2.5,0) {$r_0$};
+        \node[below] at (-2.5,0) {$-r_0$};
+        \node[below] at (0,0) {$0$};
+    \end{tikzpicture}
+    \caption{For $\delta=1$ and $r_0=2.5$: the parabola
+    $q(r)=0.4\,r^2+1.5$ (dashed) lies on or above the Huber penalty
+    (solid) and touches it at $\pm r_0$.}
+    \label{fig:majorizer}
+\end{figure}
+
+\paragraph{So the objective can never go up.}
+Doing this for every sensor gives a stand-in objective $Q$ (parabolas
+plus the same smoothness term). It is never below $J_\delta$, it touches
+$J_\delta$ at the current estimate, and its lowest point is exactly the
+weighted solve~\eqref{eq:irls_solve}, that is, the next estimate. So
+\begin{equation}
+    J_\delta\bigl(\mathbf{x}^{(\ell+1)}\bigr)
+    \;\leq\; Q\bigl(\mathbf{x}^{(\ell+1)}\bigr)
+    \;\leq\; Q\bigl(\mathbf{x}^{(\ell)}\bigr)
+    \;=\; J_\delta\bigl(\mathbf{x}^{(\ell)}\bigr).
+    \label{eq:huber_descent}
+\end{equation}
+In words: we walk to the bottom of a simple bowl that rests on top of
+the real objective, so we can only end up lower. This idea is called
+\emph{majorize--minimize}~\cite{hunter2004tutorial,lange2000optimization}.
+
+\paragraph{And it stops at the best answer.}
+The objective goes down every round and can never go below $0$, so it
+levels off. When the estimate stops changing, the solve says
+exactly~\eqref{eq:huber_balance}, the true Huber condition. Since
+$J_\delta$ is bowl-shaped (Proposition~\ref{prop:huber_existence}), that
+point is the lowest one. (A fully careful proof that the estimates
+themselves settle is in the IRLS and MM
+literature~\cite{holland1977robust,lange2000optimization}; we check it
+in practice below.)
+
+\paragraph{In practice.}
+We ran IRLS with the saved knobs on $300$ simulated datasets for each
+outlier scenario (middle noise level, tuning seeds; our computation):
+% Numbers computed with the saved knobs (lambda = 0.3, delta = 0.7).
+% Rerun the check if the knobs change after retraining.
+
+\begin{table}[H]
+    \centering
+    \caption{IRLS on $300$ simulated datasets per outlier scenario}
+    \label{tab:irls_rounds}
+    \begin{tabular}{lrrc}
+        \toprule
+        Scenario & Mean rounds & Range & Largest rise of $J_\delta$\\
+        \midrule
+        O0 (no outliers) & 18.9 & 2--39 & $2\times10^{-13}$\\
+        O1 (small) & 20.6 & 13--43 & $1\times10^{-13}$\\
+        O2 (large) & 20.9 & 12--45 & $1\times10^{-13}$\\
+        O3 (adjacent) & 21.0 & 11--45 & $2\times10^{-13}$\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{itemize}[nosep]
+    \item The loop always stopped by itself, after at most $45$ rounds
+    (the cap is $200$).
+    \item The objective never went up: the largest ``rise'' was about
+    $10^{-13}$, which is only rounding error.
+    \item With no outliers it can stop after $2$ rounds: if the
+    Laplacian answer of round 1 has every residual inside $\delta$,
+    nothing changes in round 2.
+\end{itemize}
+On the real readings (Figure~\ref{fig:huber_convergence}), the loop
+stops after $15$ rounds, with the change shrinking by a steady factor
+of about $0.43$ per round.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{huber_convergence.pdf}
+    \caption{IRLS on the real readings. Left: the largest change of
+    any sensor per round. Right: how far $J_\delta$ is above its final
+    value. Both on a logarithmic scale.}
+    \label{fig:huber_convergence}
+\end{figure}
+
 % ==================================================================
 \subsubsection{Advantages and Limitations}
 \label{subsubsec:huber_limitations}
 % ==================================================================
+
+Table~\ref{tab:huber_vs_laplacian} compares the method with the
+Laplacian-based method in the six situations of
+Table~\ref{tab:situations}, each with its own tuned knobs (tuning
+seeds; the final comparison of all methods is in
+Section~\ref{sec:evaluation}).
+% Huber row: saved knobs (lambda = 0.3, delta = 0.7). Laplacian row:
+% lambda = 0.5, from P2's run of the same simulator. Update both if
+% the knobs change after retraining.
+
+\begin{table}[H]
+    \centering
+    \caption{Average RMSE of the Huber-based and the Laplacian-based
+    method ($\lambda=0.5$), tuning seeds, lower is better}
+    \label{tab:huber_vs_laplacian}
+    \small
+    \begin{tabular}{lcccccc}
+        \toprule
+        Method & Main & Less noise & More noise & No outl. &
+        Strong outl. & Adjacent\\
+        \midrule
+        Laplacian & 0.558 & 0.515 & \textbf{0.645} &
+        \textbf{0.487} & 0.731 & 0.640\\
+        Huber & \textbf{0.549} & \textbf{0.490} & 0.654 & 0.494 &
+        \textbf{0.576} & \textbf{0.580}\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Advantages.}
+\begin{itemize}[nosep]
+    \item \textbf{Robust to outliers.} A reading's pull is capped, so a
+    broken sensor cannot drag its neighbours far. On the chain the
+    RMSE drops from $1.77$ to $0.71$, and on the simulator the gain is
+    largest with strong outliers ($0.731\to0.576$).
+    \item \textbf{One best answer.} The objective is bowl-shaped, so
+    the result does not depend on the starting point
+    (Proposition~\ref{prop:huber_existence}).
+    \item \textbf{Simple.} Each round is the Laplacian solve with
+    weights, and the objective never goes up, so a wrong
+    implementation is easy to spot
+    (Section~\ref{subsubsec:huber_convergence}).
+    \item \textbf{Contains the Laplacian method.} A huge $\delta$ gives
+    back $(I+\lambda L)\mathbf{x}=\mathbf{y}$, so the comparison with
+    Section~\ref{subsec:laplacian_method} is fair.
+    \item \textbf{Easy to interpret.} The final weights show which
+    sensors the method distrusts.
+\end{itemize}
+
+\paragraph{Limitations.}
+\begin{itemize}[nosep]
+    \item \textbf{A small price when there is nothing to fix.} With no
+    outliers, or with more noise, the method is slightly worse than
+    the tuned Laplacian method ($0.494$ vs $0.487$ and $0.654$ vs
+    $0.645$): large honest noise can look like an outlier and get
+    down-weighted.
+    \item \textbf{Small outliers look like noise.} Jumps of only
+    $2$--$3.5\sigma$ (scenario O1) are hard to tell apart from noise,
+    so the gain in the main case is small ($0.558\to0.549$).
+    \item \textbf{Adjacent outliers vouch for each other.} The edge
+    between two broken neighbours is not stretched
+    (Table~\ref{tab:adjacent_outliers}), so their residuals stay
+    smaller and they are down-weighted less.
+    \item \textbf{Sharp edges still get blurred.} The smoothness term
+    is the same as in the Laplacian method, so real jumps are smoothed
+    like noise. Graph total variation
+    (Section~\ref{subsec:gtvr_method}) treats edges differently.
+    \item \textbf{Two knobs that interact.} $\lambda$ and $\delta$
+    must be tuned together, and $\delta$ assumes a known noise level
+    that is the same everywhere. The tuned pair is only as good as the
+    simulator.
+    \item \textbf{Outliers keep a little influence.} The weight
+    $\delta/\abs{r}$ is never $0$. Losses that ignore gross outliers
+    completely, such as Tukey's bisquare, exist but are not
+    bowl-shaped, so the answer can depend on the
+    start~\cite[Sec.~2.2]{fox2018robust}.
+\end{itemize}
+
+A possible improvement, not implemented, is to let $\delta$ follow the
+noise level, $\delta=c\,\widehat{\sigma}$, with $\widehat{\sigma}$
+estimated from the residuals in every round, and to tune $c$ instead
+of $\delta$~\cite{fox2018robust}.
