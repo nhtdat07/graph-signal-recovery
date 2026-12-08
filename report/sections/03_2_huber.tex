@@ -1375,3 +1375,85 @@ of about $0.43$ per round.
 \subsubsection{Advantages and Limitations}
 \label{subsubsec:huber_limitations}
 % ==================================================================
+
+Table~\ref{tab:huber_vs_laplacian} compares the method with the
+Laplacian-based method in the six situations of
+Table~\ref{tab:situations}, each with its own tuned knobs (tuning
+seeds; the final comparison of all methods is in
+Section~\ref{sec:evaluation}).
+% Huber row: saved knobs (lambda = 0.3, delta = 0.7). Laplacian row:
+% lambda = 0.5, from P2's run of the same simulator. Update both if
+% the knobs change after retraining.
+
+\begin{table}[H]
+    \centering
+    \caption{Average RMSE of the Huber-based and the Laplacian-based
+    method ($\lambda=0.5$), tuning seeds, lower is better}
+    \label{tab:huber_vs_laplacian}
+    \small
+    \begin{tabular}{lcccccc}
+        \toprule
+        Method & Main & Less noise & More noise & No outl. &
+        Strong outl. & Adjacent\\
+        \midrule
+        Laplacian & 0.558 & 0.515 & \textbf{0.645} &
+        \textbf{0.487} & 0.731 & 0.640\\
+        Huber & \textbf{0.549} & \textbf{0.490} & 0.654 & 0.494 &
+        \textbf{0.576} & \textbf{0.580}\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Advantages.}
+\begin{itemize}[nosep]
+    \item \textbf{Robust to outliers.} A reading's pull is capped, so a
+    broken sensor cannot drag its neighbours far. On the chain the
+    RMSE drops from $1.77$ to $0.71$, and on the simulator the gain is
+    largest with strong outliers ($0.731\to0.576$).
+    \item \textbf{One best answer.} The objective is bowl-shaped, so
+    the result does not depend on the starting point
+    (Proposition~\ref{prop:huber_existence}).
+    \item \textbf{Simple.} Each round is the Laplacian solve with
+    weights, and the objective never goes up, so a wrong
+    implementation is easy to spot
+    (Section~\ref{subsubsec:huber_convergence}).
+    \item \textbf{Contains the Laplacian method.} A huge $\delta$ gives
+    back $(I+\lambda L)\mathbf{x}=\mathbf{y}$, so the comparison with
+    Section~\ref{subsec:laplacian_method} is fair.
+    \item \textbf{Easy to interpret.} The final weights show which
+    sensors the method distrusts.
+\end{itemize}
+
+\paragraph{Limitations.}
+\begin{itemize}[nosep]
+    \item \textbf{A small price when there is nothing to fix.} With no
+    outliers, or with more noise, the method is slightly worse than
+    the tuned Laplacian method ($0.494$ vs $0.487$ and $0.654$ vs
+    $0.645$): large honest noise can look like an outlier and get
+    down-weighted.
+    \item \textbf{Small outliers look like noise.} Jumps of only
+    $2$--$3.5\sigma$ (scenario O1) are hard to tell apart from noise,
+    so the gain in the main case is small ($0.558\to0.549$).
+    \item \textbf{Adjacent outliers vouch for each other.} The edge
+    between two broken neighbours is not stretched
+    (Table~\ref{tab:adjacent_outliers}), so their residuals stay
+    smaller and they are down-weighted less.
+    \item \textbf{Sharp edges still get blurred.} The smoothness term
+    is the same as in the Laplacian method, so real jumps are smoothed
+    like noise. Graph total variation
+    (Section~\ref{subsec:gtvr_method}) treats edges differently.
+    \item \textbf{Two knobs that interact.} $\lambda$ and $\delta$
+    must be tuned together, and $\delta$ assumes a known noise level
+    that is the same everywhere. The tuned pair is only as good as the
+    simulator.
+    \item \textbf{Outliers keep a little influence.} The weight
+    $\delta/\abs{r}$ is never $0$. Losses that ignore gross outliers
+    completely, such as Tukey's bisquare, exist but are not
+    bowl-shaped, so the answer can depend on the
+    start~\cite[Sec.~2.2]{fox2018robust}.
+\end{itemize}
+
+A possible improvement, not implemented, is to let $\delta$ follow the
+noise level, $\delta=c\,\widehat{\sigma}$, with $\widehat{\sigma}$
+estimated from the residuals in every round, and to tune $c$ instead
+of $\delta$~\cite{fox2018robust}.
