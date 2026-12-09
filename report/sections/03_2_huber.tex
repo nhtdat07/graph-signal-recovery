@@ -1147,9 +1147,7 @@ with $\sigma=0.7$, the middle noise level of the simulator
     noise'', so it only makes sense relative to the size of the noise.
     The value $1.345\sigma$ is the classical choice for the Huber
     penalty~\cite[Sec.~2.2]{fox2018robust}; the other values are
-    placed around it.
-    % TODO (next): why delta around 1.345 sigma, the Gaussian coverage
-    % and efficiency table, and the caveat for graph residuals.
+    placed around it (see the paragraph below).
     \item \textbf{A huge $\delta$} makes every weight $1$, so that
     column is the plain Laplacian method. The baseline therefore comes
     for free in the same table.
@@ -1162,6 +1160,43 @@ with $\sigma=0.7$, the middle noise level of the simulator
     $1.49$ for $\delta$, which means the grid is evenly spaced on a
     logarithmic scale.
 \end{itemize}
+
+\paragraph{Why start around $1.345\sigma$?}
+If a residual were pure Gaussian noise, Table~\ref{tab:delta_coverage}
+shows what each threshold does. A small $\delta$ distrusts many honest
+readings and throws information away. A large $\delta$ trusts almost
+everything, outliers included. The classical value $1.345\sigma$ is the
+compromise: it fully trusts about $82\%$ of normal readings and still
+keeps $95\%$ of the accuracy of plain least squares when there are no
+outliers at all~\cite[Sec.~2.2]{fox2018robust}.
+
+\begin{table}[!htbp]
+    \centering
+    \small
+    \caption{What each threshold does if the residuals are pure Gaussian
+    noise, computed from the normal distribution. ``Accuracy kept''
+    compares with plain least squares when there are no outliers (the
+    usual efficiency of the Huber estimator~\cite{fox2018robust}).}
+    \label{tab:delta_coverage}
+    \begin{tabular}{lcccc}
+        \toprule
+        $\delta$ & $0.5\sigma$ & $1\sigma$ & $1.345\sigma$ & $2\sigma$ \\
+        \midrule
+        Normal readings fully trusted & $38\%$ & $68\%$ & $82\%$ & $95\%$ \\
+        Accuracy kept without outliers & $79\%$ & $90\%$ & $95\%$ & $99\%$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+On a graph, this is only a starting point. The residual $y_i-x_i$ is
+not the pure noise of node $i$: the estimate $x_i$ follows part of that
+noise, so the residuals come out smaller than $\sigma$. In the main
+simulator case, with the chosen knobs, the residuals at normal nodes
+have a standard deviation of about $0.58\approx0.83\sigma$. A threshold
+of $1.345$ times \emph{that} size is about $0.78\approx1.1\sigma$. So the
+best $\delta$, measured in units of the reading noise $\sigma$, can be
+a bit below $1.345\sigma$. This is why $\delta$ is searched and not
+simply fixed.
 
 \paragraph{Zooming in: the coarse-to-fine search.}
 The coarse grid is stage~0. After it, the search repeats the following:
@@ -1242,9 +1277,103 @@ Two remarks on this search:
     part in the tuning (Section~\ref{subsec:tuning}).
 \end{itemize}
 
-% TODO (next): situations used for tuning, coarse-grid table,
-% stages table, chosen knobs and their stability, comparison with the
-% Laplacian baseline (lambda = 0.5).
+\paragraph{What the search found.}
+We ran the search twice, both times with $300$ tuning datasets per
+signal type:
+\begin{itemize}[nosep]
+    \item on the \textbf{main case} (middle noise, scenario O1), as the
+    tuning protocol says (Section~\ref{subsec:tuning});
+    \item on \textbf{all 12 cases} (3 noise levels $\times$ 4 outlier
+    scenarios), as a check that the choice does not depend on one case.
+\end{itemize}
+Table~\ref{tab:huber_coarse_grid} shows the coarse grid of the main
+case, Table~\ref{tab:huber_stages} shows the stages of both runs, and
+Figure~\ref{fig:huber_training} shows every pair that was scored.
+
+\begin{table}[!htbp]
+    \centering
+    \small
+    \caption{Coarse grid (stage~0) on the main case: average error
+    $\overline{e}$ for each pair. Lower is better; the best value is in
+    bold. The last column is the plain Laplacian method.}
+    \label{tab:huber_coarse_grid}
+    \begin{tabular}{lccccc}
+        \toprule
+        \diagbox{$\lambda$}{$\delta$} & $0.35$ ($0.5\sigma$) &
+        $0.7$ ($1\sigma$) & $0.94$ ($1.345\sigma$) & $1.4$ ($2\sigma$) &
+        huge \\
+        \midrule
+        $0.03$ & $0.816$ & $0.834$ & $0.834$ & $0.834$ & $0.834$ \\
+        $0.1$  & $0.597$ & $0.672$ & $0.691$ & $0.699$ & $0.699$ \\
+        $0.3$  & $0.594$ & $\mathbf{0.549}$ & $0.553$ & $0.567$ & $0.575$ \\
+        $1$    & $0.887$ & $0.699$ & $0.648$ & $0.611$ & $0.600$ \\
+        $3$    & $1.218$ & $1.027$ & $0.946$ & $0.863$ & $0.806$ \\
+        $10$   & $1.411$ & $1.320$ & $1.267$ & $1.196$ & $1.116$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+    \centering
+    \small
+    \caption{Stages of the search. ``Pairs'' is the total number of
+    pairs scored so far.}
+    \label{tab:huber_stages}
+    \begin{tabular}{c ccc ccc}
+        \toprule
+        & \multicolumn{3}{c}{Main case} & \multicolumn{3}{c}{All 12 cases} \\
+        \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+        Stage & Best $(\lambda,\delta)$ & Best $\overline{e}$ & Pairs &
+        Best $(\lambda,\delta)$ & Best $\overline{e}$ & Pairs \\
+        \midrule
+        0 (coarse) & $(0.3,\,0.7)$ & $0.5489$ & $30$ & $(0.3,\,0.7)$ & $0.5614$ & $30$ \\
+        1 & $(0.3,\,0.7)$ & $0.5489$ & $53$ & $(0.3,\,0.7)$ & $0.5614$ & $53$ \\
+        2 & $(0.3,\,0.7)$ & $0.5489$ & $69$ & $(0.3,\,0.7)$ & $0.5614$ & $69$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\textwidth]{huber_training.pdf}
+    \caption{(a) Every pair scored on the main case; the colour is the
+    average error and the star is the chosen pair. The fine stages
+    (squares, triangles) gather around it. (b) Coarse grid on all 12
+    cases: average error against $\lambda$, one line per $\delta$; the
+    dashed line is the plain Laplacian method.}
+    \label{fig:huber_training}
+\end{figure}
+
+What we read from them:
+\begin{itemize}[nosep]
+    \item \textbf{The chosen pair is $\lambda=0.3$, $\delta=0.7$ (one
+    noise level).} The coarse grid already found it, and the two finer
+    stages ($39$ more pairs) found nothing better, so the search stopped
+    after $69$ of the possible $150$ pairs. One run took about
+    $3$--$4$ minutes.
+    \item \textbf{The choice is stable.} Training on all 12 cases picks
+    exactly the same pair. Its error is a little higher there
+    ($0.561$) because the 12 cases include harder ones, such as the
+    high noise level.
+    \item \textbf{$\lambda$ matters much more than $\delta$.} Moving one
+    step in $\lambda$ (one row of Table~\ref{tab:huber_coarse_grid})
+    changes the error far more than moving one step in $\delta$ (one
+    column). Too large a $\lambda$ is the worst mistake: everything is
+    flattened.
+    \item \textbf{The classical $1.345\sigma$ is almost as good:}
+    $0.553$ against $0.549$. This fits the remark above that the best
+    $\delta$ on a graph is a bit below $1.345\sigma$.
+    \item \textbf{Capping the pull helps.} At the same $\lambda=0.3$,
+    the huge $\delta$ (plain Laplacian) gives $0.575$ on the main case
+    and $0.644$ on all 12 cases, against $0.549$ and $0.561$ for
+    $\delta=0.7$. The gain is larger on all 12 cases because they
+    include the strong-outlier scenarios. The fair comparison with the
+    tuned Laplacian method is in
+    Section~\ref{subsubsec:huber_limitations}.
+\end{itemize}
+These are the settings the method uses by default
+(\texttt{P3\_TRAINED} in the notebook), and they are the knobs behind
+all the numbers in the next two sections.
 
 
 % ==================================================================
