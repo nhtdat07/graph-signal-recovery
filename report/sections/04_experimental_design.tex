@@ -184,7 +184,7 @@ These errors are read against a simple reference, which shows what a candidate m
 
 Each candidate method is tuned by its own author on the shared simulator. Tuning uses a separate set of synthetic datasets so that the datasets on which the methods are later ranked play no part in choosing their hyperparameters.
 
-Writing $\Theta$ for the set of candidate configurations of a method, the selected one is the configuration with the smallest overall average RMSE in the main case:
+Writing $\Theta$ for the set of candidate configurations of a method, the selected one is the configuration with the smallest overall average RMSE in the main case (or the configuration decided by the method's implementer on that basis):
 \[
     \boldsymbol{\theta}^{*}
     =
@@ -193,7 +193,7 @@ Writing $\Theta$ for the set of candidate configurations of a method, the select
 \]
 A single configuration is chosen for all three signal types, because the type of the true signal behind the real observations is not known.
 
-A computationally expensive method may be tuned with fewer than $T=300$ trials. Once its author has delivered it, a configuration is not changed any more: every method is ranked and checked exactly as delivered.
+Once a method has been delivered, its configuration is not changed any more: every method is ranked and checked exactly as delivered.
 
 \subsection{Method Health Check}
 \label{subsec:health_check}
@@ -229,7 +229,7 @@ Taking $B$ as the method with the smallest $\overline{e}$, a method $A$ is regar
 \begin{enumerate}[nosep]
     \item Laplacian smoothing;
     \item Huber data fidelity;
-    \item $\ell_1$ or total variation based recovery;
+    \item graph total variation regularization (GTVR);
     \item outlier detection followed by smoothing.
 \end{enumerate}
 
@@ -281,7 +281,7 @@ A candidate method $\mathcal{F}$ expects a reading at every vertex, and hiding o
 \]
 whose denominator is positive because the graph is connected. The method is then run repeatedly. After each run, its estimate at vertex $i$ replaces the input value there, until this value changes by less than $10^{-6}$ or $500$ runs have been made. The last value is the prediction $\widehat{y}_i$ of the hidden reading. A vertex that does not settle within the limit is counted and reported.
 
-When the iteration settles, the input at vertex $i$ equals the estimate there, so the residual of the data term at that vertex is zero. The squared and Huber losses have zero slope at a zero residual, so for these data fidelities, including total variation regularization with a squared data term, the result is the same as if the term had been removed, although with total variation that solution need not be unique. For an $\ell_1$ data fidelity, whose slope does not vanish at zero, and for outlier detection followed by smoothing, the procedure is only an approximation, and the results of such methods are marked as approximate.
+When the iteration settles, the input at vertex $i$ equals the estimate there, so the residual of the data term at that vertex is zero. The squared and Huber losses have zero slope at a zero residual, so for these data fidelities, including GTVR, the result is the same as if the term had been removed. For outlier detection followed by smoothing, the procedure is only an approximation.
 
 \subsubsection{Score and Decision Rule}
 \label{subsubsec:hp_rule}
@@ -314,7 +314,7 @@ An investigation examines the implementations, the vertices with the largest dif
 
 \subsubsection{Limitations of the Check}
 
-Passing this check means that no clear problem has been found, not that the chosen method is accurate. With only $32$ noisy readings, only fairly large differences can be detected, and $\mathrm{SE}_{\gamma}$ is a rough estimate because neighboring predictions are related. The check also says little about how a method treats an individual faulty reading, and the scores of the methods marked as approximate are only approximations.
+Passing this check means that no clear problem has been found, not that the chosen method is accurate. With only $32$ noisy readings, only fairly large differences can be detected, and $\mathrm{SE}_{\gamma}$ is a rough estimate because neighboring predictions are related. The check also says little about how a method treats an individual faulty reading, and the score of outlier detection followed by smoothing is only an approximation.
 
 \subsection{Protocol and Reproducibility}
 \label{subsec:protocol}
