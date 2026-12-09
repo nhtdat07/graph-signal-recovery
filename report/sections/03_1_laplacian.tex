@@ -4,8 +4,10 @@
 % ------------------------------------------------------------------
 % Draft written by P3 as the foundation of the Huber-based method
 % (Section~\ref{subsec:huber_method}). P2 owns this section and may
-% keep, rewrite or extend any part. Places that need P2's own
-% implementation, tuning and results are marked with \todo{...}.
+% keep, rewrite or extend any part. P2 has completed the implementation
+% (3.1.3), the hyperparameter selection (3.1.4) and the measured
+% performance (3.1.6); the numbers come from p2_laplacian_train.py and
+% the P2 notebook cells (tuning seeds).
 % The objective uses P2's scaling (1/2 on both terms, as in Chapter 2
 % and P2's notebook cells).
 % Labels used by Section 3.3 (please keep them):
@@ -478,10 +480,36 @@ works, and for $n=32$ it takes no noticeable time. $L$ is built from
 the edge weights of $G$ in the same vertex order as $\mathbf{y}$, so
 row $i$ of the system belongs to sensor $i$.
 
-\todo{P2: add the function signature (\texttt{solve\_laplacian(G, y,
-\_lambda)}) and a short code listing, and state how it follows the
-method rules of Section~\ref{subsec:health_check} (deterministic
-output, $G$ and $\mathbf{y}$ unchanged, parameters passed by name).}
+In the shared notebook~\cite{assignment_notebook}, the method is the
+function \texttt{solve\_laplacian(G,\allowbreak\ y,\allowbreak\ \_lambda)}:
+\begin{lstlisting}
+def p2_laplacian(G, node_count):            # L = D - W
+    weights = nx.to_numpy_array(G, nodelist = range(node_count), weight = "weight")
+    return np.diag(weights.sum(axis = 1)) - weights
+
+def solve_laplacian(G, y, _lambda = None):
+    _lambda = P2_TRAINED["_lambda"] if _lambda is None else _lambda
+    readings = np.asarray(y, dtype = float)
+    laplacian = p2_laplacian(G, len(readings))
+    return np.linalg.solve(np.eye(len(readings)) + _lambda * laplacian, readings)
+\end{lstlisting}
+\texttt{P2\_TRAINED} holds the selected value $\lambda=0.5$
+(Section~\ref{subsubsec:laplacian_hyperparameters}), which is used when
+no value is passed. $L$ is built with NumPy alone, so the method needs
+no sparse-matrix library.
+
+The function passes every condition of the method health check
+(Section~\ref{subsec:health_check}). It returns one finite value per
+vertex, in the order of $\mathbf{y}$. Its output is the same on every
+run, because it draws no random numbers and solves the system
+directly. It reads $G$ and $\mathbf{y}$ but changes neither. Its only
+parameter, \texttt{\_lambda}, is declared by name, without a
+catch-all \texttt{**params}, so a misspelled name raises an error.
+Adding $100$ to every reading adds $100$ to every estimate, as
+Proposition~\ref{prop:laplacian_shift} below shows. Finally, the
+hide-and-predict iteration settles at every vertex of the real
+observations. One solve takes about $0.05$\,ms, so the $900$ datasets
+of the main case take about $0.1$\,s.
 
 % ==================================================================
 \subsubsection{Hyperparameter Configuration}
@@ -506,13 +534,121 @@ Example~\ref{ex:two_sensors} the gap shrinks like $1/(1+2\lambda)$, so
 going from $0.1$ to $0.3$ changes the result about as much as going
 from $1$ to $3$.
 
-\todo{P2: insert the grid results (average RMSE per signal type), the
-fine search and the selected $\lambda$. P2's notes report
-$\lambda=0.5$ with an overall average of $0.558$ (main case, tuning
-seeds, $300$ trials), against $0.575$ for the coarse-grid best
-$\lambda=0.3$. Cross-check: the ``huge $\delta$'' column of the Huber
-grid (Section~\ref{subsec:huber_method}) is this same method and also
-gives $0.575$ at $\lambda=0.3$.}
+\paragraph{Coarse grid.}
+Table~\ref{tab:laplacian_grid} gives the error of each candidate in the
+main case ($\sigma=0.7$, scenario O1), averaged over the $300$ tuning
+datasets of each signal type. The row $\lambda=0.5$ comes from the fine
+search below. The error first falls and then rises again, as the
+trade-off predicts. The best value on the grid is $\lambda=0.3$, with an
+overall average of $0.575$. The ``huge $\delta$'' column of the Huber
+grid (Section~\ref{subsec:huber_method}) is this same method and gives
+the same $0.575$ at $\lambda=0.3$, so the two implementations agree.
+
+\begin{table}[H]
+    \centering
+    \caption{Average RMSE of the Laplacian method for each $\lambda$
+    (main case, tuning seeds, $300$ trials per signal type)}
+    \label{tab:laplacian_grid}
+    \begin{tabular}{rrrrr}
+        \toprule
+        $\lambda$ & Gradient & Regions & Event & Average\\
+        \midrule
+        $0$ (raw readings) & 0.933 & 0.935 & 0.931 & 0.933\\
+        0.03 & 0.832 & 0.838 & 0.832 & 0.834\\
+        0.1 & 0.685 & 0.716 & 0.697 & 0.699\\
+        0.3 & 0.520 & \textbf{0.630} & 0.575 & 0.575\\
+        0.5 & \textbf{0.474} & 0.636 & \textbf{0.564} & \textbf{0.558}\\
+        1 & 0.484 & 0.695 & 0.620 & 0.600\\
+        3 & 0.685 & 0.874 & 0.860 & 0.806\\
+        10 & 1.022 & 1.123 & 1.204 & 1.116\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Fine search.}
+The grid jumps from $0.3$ to $1$, and the error at $1$ ($0.600$) is
+not far above that at $0.3$, so the lowest point may lie between them.
+We therefore refine the search around the best value found so far: five
+values spaced by equal ratios, with the ratio between neighbours
+shrinking at every stage, until two stages in a row improve the
+average by less than $0.001$. Table~\ref{tab:laplacian_search} shows
+the stages. The lowest error, $0.5582$, is reached at
+$\lambda\approx 0.489$. The curve is very flat near its bottom: every
+value tried between $0.43$ and $0.51$ lies within $0.001$ of it.
+
+\begin{table}[H]
+    \centering
+    \caption{Stages of the search for $\lambda$ (main case, tuning
+    seeds, $300$ trials per signal type)}
+    \label{tab:laplacian_search}
+    \begin{tabular}{rlrrr}
+        \toprule
+        Stage & Values tried & Ratio & Best $\lambda$ & Best average\\
+        \midrule
+        0 & $0.03,\,0.1,\,0.3,\,1,\,3,\,10$ & -- & 0.3 & 0.5751\\
+        1 & $0.09,\,0.164,\,0.3,\,0.548,\,1$ & 1.826 & 0.548 & 0.5593\\
+        2 & $0.3,\,0.405,\,0.548,\,0.74,\,1$ & 1.351 & 0.548 & 0.5593\\
+        3 & $0.405,\,0.471,\,0.548,\,0.637,\,0.74$ & 1.162 & 0.471 & 0.5582\\
+        4 & $0.405,\,0.437,\,0.471,\,0.508,\,0.548$ & 1.078 & 0.471 & 0.5582\\
+        5 & $0.437,\,0.454,\,0.471,\,0.489,\,0.508$ & 1.038 & 0.489 & 0.5582\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\paragraph{Selected value.}
+Section~\ref{subsec:tuning} selects the configuration with the
+smallest average error. We add one rounding step to that rule: the
+roundest value, with one and then two significant digits, is used
+instead of the exact minimizer if it is tied with it, meaning that its
+extra error is at most one standard error of the paired differences
+or smaller than $0.001$. For $\lambda=0.5$, the extra error over
+$\lambda=0.489$ is $0.00006$, with a standard error of $0.00005$, far
+below any difference that matters. The delivered value is therefore
+\begin{equation*}
+    \lambda^{*}=0.5 .
+\end{equation*}
+The coarse-grid best $\lambda=0.3$ is not tied with it. On the same
+$900$ datasets its error is larger by $0.0169$, with a standard error
+of $0.0012$, about fourteen times smaller. So the difference between
+$0.3$ and $0.5$ comes from the spacing of the grid, not from chance.
+
+Table~\ref{tab:laplacian_grid} also shows why a single $\lambda$ is a
+compromise. The smooth gradient signal prefers more smoothing
+($0.474$ at $\lambda=0.5$ against $0.520$ at $0.3$), while the regional
+signal, whose sharp boundary is blurred by smoothing, prefers less
+($0.630$ at $0.3$ against $0.636$ at $0.5$). One value is chosen for
+all three types, because the type of the real signal is unknown
+(Section~\ref{subsec:tuning}).
+
+\paragraph{Check on the real observations.}
+The value of $\lambda$ can also be judged from $\mathbf{y}$ itself,
+without any true signal, by two classical estimates of the recovery
+error of a linear smoother. With $H=(I+\lambda L)^{-1}$, so that
+$\xhat=H\mathbf{y}$, Stein's unbiased risk estimate
+(SURE)~\cite{stein1981estimation} and generalized cross-validation
+(GCV)~\cite{craven1979smoothing} are
+\begin{equation*}
+    \operatorname{SURE}(\lambda)
+    =\frac{1}{n}\norm{\mathbf{y}-H\mathbf{y}}_2^2-\sigma^2
+    +\frac{2\sigma^2}{n}\operatorname{tr}(H),
+    \qquad
+    \operatorname{GCV}(\lambda)
+    =\frac{n\,\norm{\mathbf{y}-H\mathbf{y}}_2^2}{\bigl(n-\operatorname{tr}(H)\bigr)^2}.
+\end{equation*}
+The residual $\norm{\mathbf{y}-H\mathbf{y}}_2^2$ alone is too
+optimistic, because $\xhat$ is fitted to the same readings. The terms
+with $\operatorname{tr}(H)$, the effective number of parameters of the
+smoother ($12.45$ of $32$ at $\lambda=0.5$), correct for this. SURE
+needs the noise level; with $\sigma=0.7$ it is lowest at
+$\lambda\approx 0.51$, in agreement with the simulator. GCV estimates
+the noise level itself, as
+$\widehat{\sigma}^2=\norm{\mathbf{y}-H\mathbf{y}}_2^2/(n-\operatorname{tr}(H))$.
+It is lowest at $\lambda\approx 0.24$, with $\widehat{\sigma}\approx 0.56$.
+This suggests that the real readings may be less noisy than the main
+case assumes, in which case a smaller $\lambda$ would fit them better
+(Section~\ref{subsubsec:laplacian_limitations}). Both estimates assume
+Gaussian noise without outliers, and neither is used to select
+$\lambda$: they only check the value chosen on the simulator.
 
 % ==================================================================
 \subsubsection{Mathematical Properties}
@@ -560,6 +696,7 @@ two ends equally hard in opposite directions, so the springs move
 values around but never change their total.
 
 \begin{proposition}[Linear and shift-equivariant]
+\label{prop:laplacian_shift}
 $\xhat=(I+\lambda L)^{-1}\mathbf{y}$ is linear in $\mathbf{y}$, and
 adding a constant $c$ to every reading adds $c$ to every estimate.
 \end{proposition}
@@ -634,5 +771,54 @@ effect farther.
     another.
 \end{itemize}
 
-\todo{P2: add the measured performance of the method (main case and
-robustness situations) and its observed strengths and weaknesses.}
+\paragraph{Measured performance.}
+Table~\ref{tab:laplacian_robustness} compares the method, with
+$\lambda=0.5$, with the raw readings in the main case and in the five
+robustness situations of Section~\ref{subsec:robustness}. Its error is
+lower in every situation, so it passes the robustness check. In the
+main case it removes about $40\%$ of the error of the raw readings.
+
+\begin{table}[H]
+    \centering
+    \caption{Average RMSE of the Laplacian method ($\lambda=0.5$) and
+    of the raw readings (tuning seeds, $300$ trials per signal type)}
+    \label{tab:laplacian_robustness}
+    \begin{tabular}{lrrr}
+        \toprule
+        Situation & Raw readings & Laplacian & Error removed\\
+        \midrule
+        Main case & 0.933 & 0.558 & 40\%\\
+        Less noise & 0.783 & 0.515 & 34\%\\
+        More noise & 1.170 & 0.645 & 45\%\\
+        No outliers & 0.697 & 0.487 & 30\%\\
+        Strong outliers & 1.415 & 0.731 & 48\%\\
+        Adjacent outliers & 1.032 & 0.640 & 38\%\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The measurements confirm the analysis above.
+\begin{itemize}[nosep]
+    \item \textbf{Noise.} The share of error removed grows with the
+    noise level, from $34\%$ to $45\%$: the noisier the readings, the
+    more the neighbours are worth.
+    \item \textbf{Outliers.} With strong outliers, the error is about
+    half that of the raw readings, but still $0.731$, against $0.487$
+    without outliers. An outlier is spread over its neighbourhood
+    rather than removed (Table~\ref{tab:locality}).
+    \item \textbf{Sharp boundaries.} The regional signal is the hardest
+    one at the selected $\lambda$ ($0.636$, against $0.474$ for the
+    gradient; Table~\ref{tab:laplacian_grid}), because its boundary is
+    smoothed like noise.
+    \item \textbf{Choice of $\lambda$.} The best value moves with the
+    situation: about $0.4$ with less noise, $0.7$ with more noise,
+    $0.3$ without outliers and $1$ with strong outliers. With
+    $\lambda=0.5$ the method loses at most $0.024$ against the best
+    value of each situation (strong outliers: $0.731$ against
+    $0.707$). The GCV check on the real readings
+    (Section~\ref{subsubsec:laplacian_hyperparameters}) adds that
+    $\mathbf{y}$ may be less noisy than assumed, which would favour a
+    smaller value.
+\end{itemize}
+The comparison with the other candidate methods is made in
+Section~\ref{sec:evaluation}.
