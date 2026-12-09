@@ -277,8 +277,7 @@ The returned parameter dictionary contains the selected `lam` and `k`, together 
 
 ```python
 METHODS = {
-    # Keep the team's existing method entries here.
-    "Method E": (solve_E, E_TRAINED),
+    "Detect then smooth": (solve_E, E_TRAINED),
 }
 ```
 
