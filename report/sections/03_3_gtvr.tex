@@ -39,6 +39,19 @@ differences are averaged before squaring, so differences of opposite
 signs can cancel at a vertex. With the combinatorial Laplacian $L=D-W$,
 $B=D^{-1}L$ and $H=LD^{-2}L$.
 
+\begin{example}[Variation on a three-vertex chain]
+Consider a chain with two unit-weight edges and the signals
+$\mathbf{v}=(-1,0,1)^\top$ and $\mathbf{z}=(0,1,0)^\top$.
+Both signals have combinatorial Laplacian energy $2$, since the
+absolute difference across each edge is $1$. The graph-shift
+differences are $B\mathbf{v}=(-1,0,1)^\top$ and
+$B\mathbf{z}=(-1,1,-1)^\top$, giving
+$S_2(\mathbf{v})=2$ and $S_2(\mathbf{z})=3$. At the middle vertex,
+the two neighbors average to the middle value of the gradual
+trend $\mathbf{v}$. For the local peak $\mathbf{z}$, both
+neighbors lie below the middle value and add to its penalty.
+\end{example}
+
 The objective implemented in the group notebook is
 \begin{equation}
     \xhat
@@ -107,6 +120,26 @@ to a larger squared graph-shift deviation per unit energy.
 Increasing $\alpha$ therefore attenuates the nonconstant components
 and drives the estimate toward $\bar{y}\mathbf{1}$.
 
+\paragraph{Effect of smoothing on noise and signal.}
+To see the trade-off controlled by $\alpha$, consider the case
+$\mathbf{y}=\xtrue+\boldsymbol{\epsilon}$ with zero-mean,
+uncorrelated noise of common variance $\sigma^2$. For a unit
+eigenvector $\mathbf{q}_k$ of $H$ with eigenvalue $\mu_k$, let
+$a_k=\mathbf{q}_k^\top\xtrue$ and let $g_k=(1+\alpha\mu_k)^{-1}$
+be the corresponding gain. The recovered coefficient is
+$g_k(a_k+\mathbf{q}_k^\top\boldsymbol{\epsilon})$. The expected
+squared recovery error in this direction is
+\[
+    \mathbb{E}\bigl[(\mathbf{q}_k^\top\xhat-a_k)^2\bigr]
+    = (1-g_k)^2 a_k^2 + \sigma^2 g_k^2.
+\]
+The first term is the squared bias introduced by shrinking a true
+signal coefficient, and the second is the remaining noise variance.
+For $\mu_k>0$, increasing $\alpha$ lowers the variance and raises
+the squared bias whenever $a_k\neq0$. This trade-off helps explain
+why some smoothing improves recovery and why stronger smoothing
+can suppress a real boundary or localized event.
+
 \subsubsection{Algorithm and Implementation}
 \label{subsubsec:gtvr_algorithm}
 
@@ -158,11 +191,34 @@ rounding the best value to one and then two significant digits. It
 accepts the first rounded value whose RMSE increase is within one
 paired standard error or below $0.001$.
 
-The coarse minimum was at $\alpha=2$ (mean RMSE $0.544527$). The
-refined minimum was at $\alpha=3.08442$ (mean RMSE $0.538837$).
-Rounding to $\alpha=3.0$ increased mean RMSE by about
-$3.45\times10^{-6}$, within the paired standard error of
-$5.05\times10^{-5}$. The delivered configuration stores
+Figure~\ref{fig:gtvr_tuning} shows the mean RMSE for each tested
+value of $\alpha$. The horizontal axis is logarithmic because the
+search refines candidates by ratios. The dashed line marks the
+selected configuration, $\alpha=3.0$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figures/GTVR_tuning.png}
+    \caption{Mean GTVR recovery RMSE on the tuning datasets for
+    middle noise and O1 outliers, averaged over 300 trials per
+    signal family. The dashed line marks the selected $\alpha=3.0$.}
+    \label{fig:gtvr_tuning}
+\end{figure}
+
+The curve falls from about $0.659$ at $\alpha=0.5$ to $0.545$ at
+$\alpha=2$, the best value on the coarse grid. Near $\alpha=3$ the
+curve flattens, with a lowest evaluated RMSE of $0.538837$ at
+$\alpha=3.08442$. By $\alpha=8$ the mean RMSE has risen to about
+$0.559$. This pattern is consistent with residual measurement noise
+at small $\alpha$ and increased smoothing bias at large $\alpha$.
+The curve summarizes these effects across the three simulated signal
+families under the same corruption setting.
+
+Rounding to $\alpha=3.0$ gave a mean RMSE of $0.538840$. The two
+values were scored on the same synthetic datasets, so the increase
+was assessed from their paired RMSE differences. The mean difference
+was about $3.45\times10^{-6}$, within the paired standard error of
+$5.05\times10^{-5}$. The delivered configuration therefore stores
 $\alpha=3.0$ in \ident{P4_TRAINED}. The team uses this value in all
 scenarios and reserves the \texttt{reporting} seeds for the joint
 evaluation.
@@ -179,6 +235,18 @@ At $\alpha=3.0$ the residual norm was approximately
 $4.1\times10^{-14}$ and the mean was $21.5719$ before and after
 recovery. The notebook plots the readings and estimates using the
 same vertex positions and color scale.
+
+The minimization also gives a check on the direction of smoothing.
+Taking $\mathbf{y}$ as a feasible candidate in
+\eqref{eq:gtvr_objective} yields
+\[
+    \norm{\xhat-\mathbf{y}}_2^2
+    \leq \alpha\bigl(S_2(\mathbf{y})-S_2(\xhat)\bigr).
+\]
+For $\alpha>0$, the graph-shift penalty therefore decreases whenever
+the solver changes the readings. The size of that decrease measures
+improved agreement with neighboring estimates. Recovery accuracy is
+measured against the known synthetic signals in the simulator.
 
 \paragraph{Hide-and-predict.}
 Let $P_i$ be the diagonal observation mask with a zero at the hidden
